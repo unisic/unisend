@@ -36,11 +36,19 @@ struct Look {
     mention: HighlightStyle,
     shown: bool,
     view: EntityId,
+    /// Where the message's first paragraph stands among all selectable text, `order(ix, 0)`.
+    order: u64,
 }
 
-pub(super) fn body(m: &Msg, rich: &Rich, p: Palette, mention: HighlightStyle, view: EntityId, cx: &App) -> AnyElement {
+/// A text's place in the reading order a selection spans and copies: the message's row, then its
+/// paragraph.
+pub(super) fn order(row: usize, part: usize) -> u64 {
+    ((row as u64) << 16) | part.min(0xffff) as u64
+}
+
+pub(super) fn body(m: &Msg, row: usize, rich: &Rich, p: Palette, mention: HighlightStyle, view: EntityId, cx: &App) -> AnyElement {
     let shown = cx.try_global::<Shown>().is_some_and(|s| s.0.contains(&m.id));
-    let look = Look { p, mention, shown, view };
+    let look = Look { p, mention, shown, view, order: order(row, 0) };
     let mut n = 0;
     blocks(m, &rich.blocks, look, &mut n).into_any_element()
 }
@@ -157,7 +165,7 @@ fn para(m: &Msg, runs: &[Run], look: Look, n: usize) -> AnyElement {
     let styled = crate::emoji::styled(text.clone(), marks);
     let layout = styled.layout().clone();
     let id = format!("{}-rich-{n}", m.id);
-    let text = div().min_w_0().child(linked(id.clone(), text, styled, links, targets));
+    let text = div().min_w_0().child(linked(id.clone(), look.order + n as u64, text, styled, links, targets));
     if hidden.is_empty() {
         return text.into_any_element();
     }
@@ -193,10 +201,10 @@ fn link_text(runs: &[Run], run: &Run) -> String {
 }
 
 /// `text`, drawn as `styled`, whose `links` ranges open the matching `targets` on a click.
-pub(super) fn linked(id: String, text: SharedString, styled: StyledText, links: Vec<Range<usize>>, targets: Vec<String>) -> AnyElement {
+pub(super) fn linked(id: String, order: u64, text: SharedString, styled: StyledText, links: Vec<Range<usize>>, targets: Vec<String>) -> AnyElement {
     let layout = styled.layout().clone();
     let links: Rc<[Range<usize>]> = links.into();
-    let body = Body { id: SharedString::from(id.clone()).into(), text, styled, links: links.clone() };
+    let body = Body { id: SharedString::from(id.clone()).into(), order, text, styled, links: links.clone() };
     if links.is_empty() {
         return body.into_any_element();
     }
@@ -219,11 +227,29 @@ pub(super) fn linked(id: String, text: SharedString, styled: StyledText, links: 
         .into_any_element()
 }
 
+thread_local! {
+    static ON_TEXT: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    static LAST_ON_TEXT: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Whether the press being dispatched landed on a message's text; the window's root reads it once.
+pub(super) fn press_on_text() -> bool {
+    let on = ON_TEXT.replace(false);
+    LAST_ON_TEXT.set(on);
+    on
+}
+
+/// Whether the last press landed on a message's text, for the click it ends.
+pub(super) fn pressed_text() -> bool {
+    LAST_ON_TEXT.get()
+}
+
 /// A message's text. On a computer the mouse selects it as in a browser: a drag, a double click for
 /// a word, a triple for a line, and Ctrl+C copies; gpui-kit's `TextSelectionLayer` in the window's
 /// `Root` does that work. Over a link the pointer is a hand.
 struct Body {
     id: ElementId,
+    order: u64,
     text: SharedString,
     styled: StyledText,
     links: Rc<[Range<usize>]>,
@@ -276,7 +302,7 @@ impl Element for Body {
         self.styled.prepaint(id, inspector, bounds, &mut (), window, cx);
         let hitbox = window.insert_hitbox(bounds, HitboxBehavior::Normal);
         if let Some(handle) = handle {
-            handle.register(base::TextSelectionRegistration::new(hitbox.clone(), bounds).with_text_bounds(vec![bounds]), window, cx);
+            handle.register(base::TextSelectionRegistration::new(hitbox.clone(), bounds).with_text_bounds(vec![bounds]).with_document_order(self.order), window, cx);
         }
         hitbox
     }
@@ -289,6 +315,12 @@ impl Element for Body {
             if before != base::TextSelection::selected_text(window, cx) {
                 window.refresh();
             }
+            let hit = hitbox.clone();
+            window.on_mouse_event(move |_: &MouseDownEvent, phase, window, _| {
+                if phase.bubble() && hit.is_hovered(window) {
+                    ON_TEXT.set(true);
+                }
+            });
             let color = window.text_style().color.opacity(0.28);
             for range in shown.ranges().iter().flatten() {
                 let (Some(start), Some(end)) = (layout.position_for_index(range.start), layout.position_for_index(range.end)) else { continue };

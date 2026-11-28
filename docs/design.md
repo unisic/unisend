@@ -182,6 +182,10 @@ The common acts take one gesture, and each also has a slower way that can be fou
   on a wide window, opens the same acts at the pointer; the heart and arrow there react and
   reply. A tap anywhere else closes it. The finger that pressed may slide on, as on iOS: lifted
   over a reaction it reacts, over an act it does it, anywhere else the overlay stays open.
+- With a mouse, a drag that starts on a message's text selects it, across messages in reading
+  order; a double click selects a word, a triple click a line, and Ctrl+C or the menu's Copy text
+  copies the selection. A press anywhere else, on a picture, the bubble's edge or between messages,
+  selects nothing, and a click on the text neither toggles the status line nor reacts.
 - The + after the reactions opens every emoji (search, categories): a sheet rising from the
   bottom on a phone, a card over the + on desktop, as the composer's emoji button opens it there.
 - A tap on someone's picture (beside their message in a group, in a chat's info, in a member's

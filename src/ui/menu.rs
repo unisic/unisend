@@ -425,6 +425,7 @@ impl BeeperApp {
     }
 
     pub(super) fn open_menu(&mut self, id: String, kind: MenuKind, at: Point<Pixels>, bubble: Option<Bounds<Pixels>>, pressing: bool, cx: &mut Context<Self>) {
+        self.picked = None;
         if self.msgs.iter().all(|m| m.id != id || m.deleted) {
             return;
         }
@@ -668,6 +669,10 @@ impl BeeperApp {
 
     /// A tap on a message shows or hides its time and status line; a double tap likes it.
     pub(super) fn bubble_click(&mut self, id: &str, event: &ClickEvent, cx: &mut Context<Self>) {
+        // With a mouse, clicks on the text select it: a word on two, a line on three.
+        if !event.is_keyboard() && super::rich::pressed_text() {
+            return;
+        }
         if event.click_count() == 2 && id.starts_with('$') {
             self.double_tap(id, cx);
         }
@@ -751,7 +756,7 @@ impl BeeperApp {
             }
             Act::Link(url) => crate::open_link(cx, &url),
             Act::CopyLink(url) => crate::copy(cx, url),
-            Act::Copy(body) => crate::copy(cx, body),
+            Act::Copy(body) => crate::copy(cx, self.picked.take().unwrap_or(body)),
             Act::SelectText(body) => self.select_text(body, window, cx),
             Act::Save => self.export_message(id, crate::backend::Export::Save, cx),
             Act::Forward => self.forward_start(vec![id.to_owned()], window, cx),

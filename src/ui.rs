@@ -384,6 +384,8 @@ pub struct BeeperApp {
     preview: caption::Preview,
     /// The message whose reactions and actions are showing.
     menu: Option<menu::MessageMenu>,
+    /// The text selected when the right button opened the menu, which Copy text copies.
+    picked: Option<String>,
     /// A mouse button held on a message, on its way to being a long press.
     press: Option<menu::Press>,
     /// A horizontal pan in progress over a message, with how far it has traveled.
@@ -795,6 +797,7 @@ impl BeeperApp {
             uploads: 0,
             preview: caption::Preview::new(window, cx),
             menu: None,
+            picked: None,
             press: None,
             swipe: None,
             swipe_back: None,
@@ -3111,9 +3114,10 @@ impl BeeperApp {
                         }
                     }))
                     // The right button of a mouse; a touch's long press is claimed before it gets here.
-                    .on_aux_click(cx.listener(move |this, event: &ClickEvent, _, cx| {
+                    .on_aux_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
                         if event.is_secondary() {
                             this.open_menu(held.clone(), MenuKind::List, event.position(), None, false, cx);
+                            this.picked = Some(base::TextSelection::selected_text(window, cx)).filter(|text| !text.is_empty());
                         }
                     }))
                     // Where a quote led: the tint sits under the content and fades.
@@ -3134,13 +3138,13 @@ impl BeeperApp {
                                 .when(faded, |el| el.italic().text_color(inside.faint))
                                 .when(collapsed, |el| el.max_h(fs(22.) * SHORT_LINES as f32).overflow_hidden())
                                 .child(match m.rich.as_ref().filter(|_| !faded) {
-                                    Some(rich) => rich::body(m, rich, inside, ink, cx.entity_id(), cx),
+                                    Some(rich) => rich::body(m, ix, rich, inside, ink, cx.entity_id(), cx),
                                     None => {
                                         let cut = if collapsed { m.body.char_indices().nth(SHORT_CHARS).map_or(m.body.len(), |(at, _)| at) } else { m.body.len() };
                                         let text = SharedString::from(m.body[..cut].to_owned());
                                         let styled = crate::emoji::styled(text.clone(), marks.into_iter().filter(|(r, _)| r.end <= cut).collect());
                                         let (links, targets) = found.into_iter().filter(|(r, _)| r.end <= cut).unzip();
-                                        rich::linked(format!("{}-text", m.id), text, styled, links, targets)
+                                        rich::linked(format!("{}-text", m.id), rich::order(ix, 0), text, styled, links, targets)
                                     }
                                 }),
                         )
@@ -4743,10 +4747,10 @@ fn fit(dims: Option<(u32, u32)>, (max_w, max_h): (f32, f32), at_least: f32) -> (
     (w * grow, (h * grow).min(max_h))
 }
 
-/// The width a message's text takes unwrapped: its widest line, in the window's text style.
+/// The width a message's text takes unwrapped: its widest line, at the bubble's text size.
 fn text_width(text: &str, window: &Window) -> f32 {
     let style = window.text_style();
-    let size = style.font_size.to_pixels(window.rem_size());
+    let size = fs(16.);
     // shortcut: the widest of the first 20 lines, enough for a caption to reach the limit.
     text.lines().take(20).map(|line| f32::from(window.text_system().shape_line(line.to_owned().into(), size, &[style.to_run(line.len())], None).width)).fold(0., f32::max)
 }
@@ -5590,6 +5594,12 @@ impl BeeperApp {
         }
         let root = v_flex()
             .track_focus(&self.focus)
+            // A drag selects only from a message's text; elsewhere a press is a click, a scroll or a swipe.
+            .on_mouse_down(MouseButton::Left, |_, _, cx| {
+                if !rich::press_on_text() {
+                    gpui_kit::base::GlobalState::suppress_text_selection(cx);
+                }
+            })
             .on_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
                 let m = &event.keystroke.modifiers;
                 // Nothing binds Tab, so without this a keyboard never reaches a button or its focus ring.
