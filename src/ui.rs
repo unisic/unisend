@@ -173,6 +173,10 @@ const MAX_JOINED: usize = 100;
 /// The reaction a double tap gives.
 const LIKE: &str = QUICK_REACTIONS[0];
 /// A pause this long starts a new run of messages, with its own time.
+/// How far apart pictures may be sent to be piled as one album, and how far each one under the top
+/// peeks out.
+const PILE_MS: u64 = 60_000;
+const PILE_STEP: f32 = 6.;
 const RUN_PAUSE_MS: u64 = 10 * 60 * 1000;
 /// How often the others are told again that the user is still writing.
 const TYPING_EVERY: std::time::Duration = std::time::Duration::from_secs(4);
@@ -2914,17 +2918,45 @@ impl BeeperApp {
                 };
                 let text_x = if pictured { GAP - pad_x } else { 0. };
                 // A caption wider than its picture widens both, up to the picture's limit, where it wraps.
-                let caption_w = if pictured && !bare && !m.body.is_empty() { text_width(&m.body, window) + 2. * text_x } else { 0. };
-                let framed_w = m.media.as_ref().filter(|_| pictured && !bare).map(|media| picture_size(media, room, caption_w).0 + 2. * pad_x);
-                let attachment = m.media.as_ref().filter(|_| !m.deleted).map(|media| this.render_media(m, media, room, caption_w, RADIUS - pad_x, window, cx));
                 // Rows that draw nothing do not come between two messages.
                 let drawn = |row: &&Msg| !matches!(row.kind, Kind::Hidden | Kind::Unread | Kind::Status { .. }) && !this.is_hidden(&row.id);
-                let prev = this.msgs[..ix].iter().rev().find(drawn);
-                let next = this.msgs[ix + 1..].iter().find(drawn);
                 // A run: one person's messages with no long pause, and no other row, between them.
                 let joined = |a: &Msg, b: &Msg| {
                     b.kind == a.kind && a.from == b.from && a.lane == b.lane && b.ts.saturating_sub(a.ts) < RUN_PAUSE_MS && this.place.unread.as_ref() != Some(&b.id)
                 };
+                // Pictures sent together, as Matrix has no albums: a run of them within a minute, only the
+                // first with a caption, drawn as one pile. A picture someone reacted to or answered stays apart.
+                let piled = |a: &Msg, b: &Msg| {
+                    joined(a, b) && b.ts.saturating_sub(a.ts) < PILE_MS && pileable(a) && pileable(b) && b.body.is_empty() && b.reactions.is_empty() && b.replies == 0
+                };
+                let prev = this.msgs[..ix].iter().rev().find(drawn);
+                if prev.is_some_and(|p| piled(p, m)) {
+                    return div().id(SharedString::from(format!("{}-row", m.id))).into_any_element();
+                }
+                let mut pile: Vec<&Msg> = Vec::new();
+                for row in this.msgs[ix + 1..].iter().filter(drawn) {
+                    if !piled(pile.last().copied().unwrap_or(m), row) {
+                        break;
+                    }
+                    pile.push(row);
+                }
+                let next = this.msgs[ix + 1..].iter().filter(drawn).nth(pile.len());
+                let lift = PILE_STEP * pile.len().min(2) as f32;
+                let caption_w = if pictured && !bare && !m.body.is_empty() { text_width(&m.body, window) + 2. * text_x - lift } else { 0. };
+                let framed_w = m.media.as_ref().filter(|_| pictured && !bare).map(|media| picture_size(media, room, caption_w).0 + lift + 2. * pad_x);
+                let attachment = m.media.as_ref().filter(|_| !m.deleted).map(|media| {
+                    let top = this.render_media(m, media, room, caption_w, RADIUS - pad_x, window, cx);
+                    if pile.is_empty() {
+                        return top;
+                    }
+                    // The others peek out below and to the right, the nearest on top.
+                    let under: Vec<_> = pile.iter().take(2).enumerate().rev().filter_map(|(i, row)| {
+                        let at = px(PILE_STEP * (i + 1) as f32);
+                        Some(div().absolute().top(at).left(at).child(this.render_media(row, row.media.as_ref()?, room, caption_w, RADIUS - pad_x, window, cx)))
+                    }).collect();
+                    let count = div().absolute().top(px(8.)).right(px(lift + 8.)).px(px(8.)).py(px(2.)).rounded_full().bg(gpui_kit::black().opacity(0.55)).text_color(gpui_kit::white()).text_size(fs(12.)).child((pile.len() + 1).to_string());
+                    div().relative().pr(px(lift)).pb(px(lift)).children(under).child(top).child(count).into_any_element()
+                });
                 let first = prev.is_none_or(|p| !joined(p, m));
                 let last = next.is_none_or(|n| !joined(m, n));
                 let faded = m.deleted || crate::backend::undecrypted(&m.body);
@@ -4792,6 +4824,11 @@ fn emoji_only(text: &str) -> bool {
 /// its size, as bridges' often do, takes `picture_size`'s 4:3 and still plays.
 fn drawn_as_picture(media: &Media) -> bool {
     matches!(media.kind, MediaKind::Image | MediaKind::Sticker | MediaKind::Video)
+}
+
+/// A message that may join a pile of pictures: a photo or video alone, kept, not a reply or a link.
+fn pileable(m: &Msg) -> bool {
+    !m.deleted && m.reply.is_none() && m.link.is_none() && m.media.as_ref().is_some_and(|media| !media.once && matches!(media.kind, MediaKind::Image | MediaKind::Video))
 }
 
 /// Key of the thumbnail of the message a reply quotes, in the thumbnail cache.

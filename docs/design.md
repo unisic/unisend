@@ -98,6 +98,12 @@ message; the time is printed once under the run. A mention of you is accent text
 semibold; a message that mentions you carries an accent bar on its leading edge. Replies quote in a lighter inset; touching the
 quote goes to the message it quotes.
 
+A picture keeps its own shape, at most 260 by 320. A caption wider than its picture widens both up to
+that width, where the caption wraps; a picture so widened past 320 tall is cropped. Photos and videos
+one person sends within a minute, only the first with a caption and none reacted to or answered, are
+one pile: the first on top with the count in its corner, the next two peeking out 6 below and to the
+right of each other. Each opens on its own, and the viewer pages through them.
+
 Text size (Settings, Appearance) has five steps, 85 to 130%, and scales every font size and line
 height through `fs()`; paddings, rows and icons keep their size. The chat wallpaper is the one place a
 gradient is allowed: behind the messages only, never behind the bars or the composer. Presets are
