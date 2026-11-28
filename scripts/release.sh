@@ -32,7 +32,7 @@ cd "$(git rev-parse --show-toplevel)"
 # A build from uncommitted changes would share its version code with the next commit's.
 git diff --quiet HEAD || { echo "commit or stash changes first" >&2; exit 1; }
 code=$(git rev-list --count HEAD)
-apk_name="unisend-$name.apk"
+apk_name="Unisend-$name.apk"
 out=dist/$name
 mkdir -p "$out"
 
