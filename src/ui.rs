@@ -1798,7 +1798,7 @@ impl BeeperApp {
 
     /// `room` is the width a bubble has for its content.
     /// `radius` is a picture's corner, concentric with the bubble around it.
-    fn render_media(&self, m: &Msg, media: &Media, room: f32, radius: f32, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+    fn render_media(&self, m: &Msg, media: &Media, room: f32, caption_w: f32, radius: f32, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         if media.once {
             return self.render_once(m, media, cx);
         }
@@ -1815,7 +1815,7 @@ impl BeeperApp {
         let raised = cx.theme().foreground.opacity(0.1);
         if drawn_as_picture(media) {
             // The picture's own shape, within what a bubble may take.
-            let (w, h) = picture_size(media, room);
+            let (w, h) = picture_size(media, room, caption_w);
             let thumb = self.thumbs.get(&m.id).cloned();
             let video = media.kind == MediaKind::Video;
             // A bridged GIF that loops in place (`backend/video.rs`): no play mark, a tap opens it.
@@ -2913,9 +2913,10 @@ impl BeeperApp {
                     (GAP, 9.)
                 };
                 let text_x = if pictured { GAP - pad_x } else { 0. };
-                // A caption keeps to its picture's width.
-                let framed_w = m.media.as_ref().filter(|_| pictured && !bare).map(|media| picture_size(media, room).0 + 2. * pad_x);
-                let attachment = m.media.as_ref().filter(|_| !m.deleted).map(|media| this.render_media(m, media, room, RADIUS - pad_x, window, cx));
+                // A caption wider than its picture widens both, up to the picture's limit, where it wraps.
+                let caption_w = if pictured && !bare && !m.body.is_empty() { text_width(&m.body, window) + 2. * text_x } else { 0. };
+                let framed_w = m.media.as_ref().filter(|_| pictured && !bare).map(|media| picture_size(media, room, caption_w).0 + 2. * pad_x);
+                let attachment = m.media.as_ref().filter(|_| !m.deleted).map(|media| this.render_media(m, media, room, caption_w, RADIUS - pad_x, window, cx));
                 // Rows that draw nothing do not come between two messages.
                 let drawn = |row: &&Msg| !matches!(row.kind, Kind::Hidden | Kind::Unread | Kind::Status { .. }) && !this.is_hidden(&row.id);
                 let prev = this.msgs[..ix].iter().rev().find(drawn);
@@ -4695,11 +4696,27 @@ fn link_key(message: &str) -> String {
 
 /// A picture's size in a bubble: its own shape, within what a bubble may take. `room` is the
 /// bubble's width for content.
-fn picture_size(media: &Media, room: f32) -> (f32, f32) {
-    let (max_w, max_h) = if media.kind == MediaKind::Sticker { (140., 140.) } else { (room.min(260.), 320.) };
-    let (w, h) = media.dims.map_or((max_w, max_w * 0.75), |(w, h)| (w.max(1) as f32, h.max(1) as f32));
+/// A picture's size in a bubble: its own shape, within what a bubble may take, widened to `at_least`
+/// (its caption's width) up to that limit; a picture so widened past the height limit is cropped.
+fn picture_size(media: &Media, room: f32, at_least: f32) -> (f32, f32) {
+    let max = if media.kind == MediaKind::Sticker { (140., 140.) } else { (room.min(260.), 320.) };
+    fit(media.dims, max, at_least)
+}
+
+fn fit(dims: Option<(u32, u32)>, (max_w, max_h): (f32, f32), at_least: f32) -> (f32, f32) {
+    let (w, h) = dims.map_or((max_w, max_w * 0.75), |(w, h)| (w.max(1) as f32, h.max(1) as f32));
     let scale = (max_w / w).min(max_h / h).min(1.);
-    ((w * scale).max(80.), (h * scale).max(60.))
+    let (w, h) = ((w * scale).max(80.), (h * scale).max(60.));
+    let grow = (at_least.min(max_w) / w).max(1.);
+    (w * grow, (h * grow).min(max_h))
+}
+
+/// The width a message's text takes unwrapped: its widest line, in the window's text style.
+fn text_width(text: &str, window: &Window) -> f32 {
+    let style = window.text_style();
+    let size = style.font_size.to_pixels(window.rem_size());
+    // shortcut: the widest of the first 20 lines, enough for a caption to reach the limit.
+    text.lines().take(20).map(|line| f32::from(window.text_system().shape_line(line.to_owned().into(), size, &[style.to_run(line.len())], None).width)).fold(0., f32::max)
 }
 
 /// Writes pasted pictures to `dir` as files to send, named only by kind and order.
@@ -5746,6 +5763,16 @@ impl BeeperApp {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_caption_widens_its_picture_up_to_the_limit() {
+        let tall = Some((1080, 2400));
+        let (w, h) = super::fit(tall, (260., 320.), 0.);
+        assert!((w - 144.).abs() < 0.1 && h == 320.);
+        assert_eq!(super::fit(tall, (260., 320.), 100.), (w, h), "a short caption leaves it");
+        assert_eq!(super::fit(tall, (260., 320.), 900.), (260., 320.), "a long one widens it to the limit, cropped");
+        assert_eq!(super::fit(Some((400, 300)), (260., 320.), 200.), (260., 195.), "already at the limit");
+    }
+
     // Not `super::*`: GPUI's own `test` attribute would shadow the standard one.
     use super::{long, Duration, MAX_ARRIVALS, SWIPE_REPLY, SWIPE_STRETCH, arrived, emoji_only, list_state, rubber, unrubber, save_pasted, swipe_step, taps, urls, RoomsView, Pending, RoomSummary, replaced, clip_chars, joined_line};
     use gpui_kit::TouchPhase::{Cancelled, Ended, Moved, Started};
