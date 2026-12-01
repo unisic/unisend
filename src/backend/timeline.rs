@@ -17,7 +17,7 @@ use matrix_sdk::{
     ruma::{
         EventId, OwnedEventId, OwnedRoomId, OwnedTransactionId, OwnedUserId, UserId,
         events::{
-            AnySyncMessageLikeEvent, AnySyncStateEvent, AnySyncTimelineEvent, StateEventContentChange, SyncMessageLikeEvent, SyncStateEvent,
+            AnySyncMessageLikeEvent, AnySyncStateEvent, AnySyncTimelineEvent, Mentions, StateEventContentChange, SyncMessageLikeEvent, SyncStateEvent,
             receipt::{ReceiptThread, ReceiptType},
             room::{
                 member::MembershipChange as Change,
@@ -38,7 +38,7 @@ use tokio::sync::{broadcast, mpsc};
 
 use super::{
     AbortOnDrop, act, deleted, undecrypted, utd, utd_because, Delivery, Ev, Kind, OwnRead, MAX_KEY_FETCHES, Msg, Place, Poll, Quote, QuoteState, Reaction, content, display_name, link_preview,
-    format, marks, bridge_names, other_person, plain, sticker, disappear, features,
+    format, marks, bridge_names, other_person, plain, sticker, disappear, features, floe,
 };
 use crate::i18n::t;
 
@@ -189,7 +189,7 @@ pub(super) async fn open(room: &Room, thread: Option<OwnedEventId>, ev: &mpsc::S
                 batch.iter().cloned().for_each(|diff| diff.apply(&mut shown));
                 let timer_changed = std::mem::take(&mut first) || batch.iter().flat_map(touched).any(|item| sets_timer(item));
                 let quotes: Vec<OwnedEventId> =
-                    batch.iter().flat_map(touched).filter_map(unknown_quote).filter(|id| asked.len() < MAX_QUOTES_FETCHED && asked.insert(id.clone())).collect();
+                    batch.iter().flat_map(touched).filter_map(|item| unknown_quote(item).or_else(|| unparsed_quote(item))).filter(|id| asked.len() < MAX_QUOTES_FETCHED && asked.insert(id.clone())).collect();
                 let sessions: Vec<String> = batch.iter().flat_map(touched).filter_map(|item| locked(item)).filter(|s| !keyed.contains(s)).collect();
                 let diffs: Vec<_> = batch.into_iter().map(|diff| diff.map(|item| row(&item, &viewer))).collect();
                 super::search::rows(&viewer.own, &id, &diffs).await;
@@ -342,20 +342,36 @@ fn session(kind: &MsgLikeKind) -> Option<String> {
     }
 }
 
-/// The message a reply quotes and the session of its key, when the quote could not be decrypted.
-fn locked_quote(item: &TimelineItem) -> Option<(OwnedEventId, String)> {
+/// The message a reply quotes when the SDK could not read it, with the session of its key when
+/// it could not be decrypted (none when its file is sealed with FLOE, which is read here).
+fn locked_quote(item: &TimelineItem) -> Option<(OwnedEventId, Option<String>)> {
     let TimelineItemContent::MsgLike(like) = item.as_event()?.content() else { return None };
     let reply = like.in_reply_to.as_ref()?;
+    if unparsed(reply) {
+        return Some((reply.event_id.clone(), None));
+    }
     let TimelineDetails::Ready(quoted) = &reply.event else { return None };
     let TimelineItemContent::MsgLike(quoted) = &quoted.content else { return None };
-    Some((reply.event_id.clone(), session(&quoted.kind)?))
+    Some((reply.event_id.clone(), Some(session(&quoted.kind)?)))
+}
+
+/// A quoted message the SDK has but cannot read.
+fn unparsed(reply: &InReplyToDetails) -> bool {
+    matches!(&reply.event, TimelineDetails::Ready(quoted) if matches!(quoted.content, TimelineItemContent::FailedToParseMessageLike { .. }))
+}
+
+/// A reply whose quote only `unlock_quotes` can read.
+fn unparsed_quote(item: &Arc<TimelineItem>) -> Option<OwnedEventId> {
+    let event = item.as_event()?;
+    let TimelineItemContent::MsgLike(like) = event.content() else { return None };
+    event.event_id().filter(|_| like.in_reply_to.as_ref().is_some_and(unparsed)).map(ToOwned::to_owned)
 }
 
 /// Quotes of messages that were looked up before their key came: the SDK keeps those locked for
 /// good, so once the key may be in they are read again here and every row is built again.
 async fn unlock_quotes(timeline: &Timeline, viewer: &Viewer, relabel: &tokio::sync::Notify) {
     let items = timeline.items().await;
-    let mut wanted: Vec<(OwnedEventId, String)> = Vec::new();
+    let mut wanted: Vec<(OwnedEventId, Option<String>)> = Vec::new();
     for found in items.iter().rev().filter_map(|item| locked_quote(item)) {
         let known = viewer.unlocked.lock().unwrap().contains_key(found.0.as_str());
         if !known && wanted.len() < MAX_KEY_FETCHES && !wanted.iter().any(|(id, _)| *id == found.0) {
@@ -366,7 +382,7 @@ async fn unlock_quotes(timeline: &Timeline, viewer: &Viewer, relabel: &tokio::sy
         return;
     }
     let room = timeline.room();
-    fetch_keys(room, wanted.iter().map(|(_, session)| session.clone())).await;
+    fetch_keys(room, wanted.iter().filter_map(|(_, session)| session.clone())).await;
     let events = futures_util::future::join_all(wanted.iter().map(|(id, _)| room.event(id, None))).await;
     let events: Vec<_> = events.into_iter().filter_map(Result::ok).filter(|event| !event.kind.is_utd()).collect();
     let (read, _) = super::to_msgs(room, &events).await;
@@ -504,7 +520,7 @@ fn event_row(event: &EventTimelineItem, viewer: &Viewer) -> Msg {
     match event.content() {
         TimelineItemContent::MsgLike(like) => {
             fill(&mut m, &like.kind, &viewer.own);
-            m.reply = like.in_reply_to.as_ref().map(|reply| quote(reply, &viewer.own)).map(|q| match undecrypted(&q.text) {
+            m.reply = like.in_reply_to.as_ref().map(|reply| (quote(reply, &viewer.own), unparsed(reply))).map(|(q, unparsed)| match unparsed || undecrypted(&q.text) {
                 true => viewer.unlocked.lock().unwrap().get(q.id.as_str()).cloned().unwrap_or(q),
                 false => q,
             });
@@ -584,6 +600,19 @@ fn event_row(event: &EventTimelineItem, viewer: &Viewer) -> Msg {
                 None => m.kind = Kind::Hidden,
             }
         }
+        // The SDK cannot read a message whose file Beeper sealed with FLOE.
+        // shortcut: the message it answers is not read from the raw event; do so once sealed replies are seen.
+        TimelineItemContent::FailedToParseMessageLike { .. } => match event.latest_json().and_then(floe::readable) {
+            Some((AnySyncTimelineEvent::MessageLike(AnySyncMessageLikeEvent::RoomMessage(SyncMessageLikeEvent::Original(e))), sealed))
+                if !matches!(e.content.relates_to, Some(Relation::Replacement(_))) =>
+            {
+                written(&mut m, &e.content.msgtype, e.content.mentions.as_ref(), &viewer.own);
+                if let Some(media) = &mut m.media {
+                    media.floe = Some(sealed);
+                }
+            }
+            _ => m.kind = Kind::Hidden,
+        },
         _ => m.kind = Kind::Hidden,
     }
     if let (Some(media), Some(json)) = (&mut m.media, &json) {
@@ -633,19 +662,7 @@ fn clip(text: &str) -> String {
 fn fill(m: &mut Msg, kind: &MsgLikeKind, own: &UserId) {
     match kind {
         MsgLikeKind::Message(message) => {
-            let (media, text) = content(message.msgtype());
-            m.media = media;
-            if let MessageType::Location(place) = message.msgtype() {
-                m.place = Place::parse(&place.geo_uri, &place.body);
-            }
-            // The place's description is told with the place.
-            m.body = if m.place.is_some() { String::new() } else { text };
-            format(m, message.msgtype());
-            (m.mentions, m.mentioned, m.to_me) = marks(&m.body, message.msgtype(), message.mentions(), own);
-            if matches!(message.msgtype(), MessageType::Emote(_)) {
-                act(m);
-            }
-            m.mentioned &= !m.own;
+            written(m, message.msgtype(), message.mentions(), own);
             m.edited = message.is_edited();
         }
         MsgLikeKind::Sticker(sent) => m.media = Some(sticker(sent.content())),
@@ -655,6 +672,23 @@ fn fill(m: &mut Msg, kind: &MsgLikeKind, own: &UserId) {
         MsgLikeKind::UnableToDecrypt(_) => m.body = utd().to_owned(),
         MsgLikeKind::Other(_) | MsgLikeKind::LiveLocation(_) => m.kind = Kind::Hidden,
     }
+}
+
+/// What a message says: its text, attachment or place, and whom it names.
+fn written(m: &mut Msg, msgtype: &MessageType, mentions: Option<&Mentions>, own: &UserId) {
+    let (media, text) = content(msgtype);
+    m.media = media;
+    if let MessageType::Location(place) = msgtype {
+        m.place = Place::parse(&place.geo_uri, &place.body);
+    }
+    // The place's description is told with the place.
+    m.body = if m.place.is_some() { String::new() } else { text };
+    format(m, msgtype);
+    (m.mentions, m.mentioned, m.to_me) = marks(&m.body, msgtype, mentions, own);
+    if matches!(msgtype, MessageType::Emote(_)) {
+        act(m);
+    }
+    m.mentioned &= !m.own;
 }
 
 fn quote(reply: &InReplyToDetails, own: &UserId) -> Quote {

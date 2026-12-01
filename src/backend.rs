@@ -789,6 +789,8 @@ pub struct Media {
     pub once: bool,
     /// A voice message's loudness as `voice::BARS` heights, 0 to 255; empty when it has none.
     pub waveform: Vec<u8>,
+    /// The keys of a file Beeper sealed with FLOE; `source` is then the sealed file's plain URL.
+    floe: Option<floe::Floe>,
 }
 
 #[derive(Clone)]
@@ -1800,9 +1802,8 @@ impl State {
                 let ev = self.ev.clone();
                 tokio::spawn(async move {
                     let bytes = async {
-                        let request = MediaRequestParameters { source: media.source.clone(), format: MediaFormat::File };
                         // View-once media stays out of the on-disk media cache.
-                        let bytes = client.media().get_media_content(&request, !media.once).await?;
+                        let bytes = file(&client, &media, !media.once).await?;
                         tokio::task::spawn_blocking(move || shrink(&bytes, VIEW_PX)).await?
                     };
                     let _ = match bytes.await {
@@ -1837,9 +1838,8 @@ impl State {
                 let (ev, dir, generation) = (self.ev.clone(), media_dir(&self.dir), media_generation());
                 tokio::spawn(async move {
                     let saved = async {
-                        let request = MediaRequestParameters { source: media.source.clone(), format: MediaFormat::File };
                         // From the media cache where auto-download put it; view-once media stays out.
-                        let bytes = client.media().get_media_content(&request, !media.once).await?;
+                        let bytes = file(&client, &media, !media.once).await?;
                         save_media(&dir, generation, &id, &media.name, &bytes)
                     };
                     let path = match saved.await {
@@ -2806,7 +2806,8 @@ async fn thumbnail(client: &Client, media: &Media) -> Result<Option<Vec<u8>>> {
     let moving = pictured && media.looped && media.thumb.is_none();
     let request = match (&media.thumb, &media.source) {
         (Some(thumb), _) => MediaRequestParameters { source: thumb.clone(), format: MediaFormat::File },
-        (None, MediaSource::Plain(_)) if pictured && !moving => MediaRequestParameters {
+        // A sealed file cannot be made smaller by the server.
+        (None, MediaSource::Plain(_)) if pictured && !moving && media.floe.is_none() => MediaRequestParameters {
             source: media.source.clone(),
             format: MediaFormat::Thumbnail(MediaThumbnailSettings::new(THUMB_PX.into(), THUMB_PX.into())),
         },
@@ -2816,10 +2817,30 @@ async fn thumbnail(client: &Client, media: &Media) -> Result<Option<Vec<u8>>> {
         _ => return Ok(None),
     };
     let bytes = client.media().get_media_content(&request, true).await?;
+    let bytes = match (&media.floe, &request.format) {
+        (Some(floe), MediaFormat::File) if media.thumb.is_none() => open_sealed(floe, bytes).await?,
+        _ => bytes,
+    };
     if moving && linkprev::gif_frames(&bytes).is_some_and(|(w, h, frames)| frames > 1 && u64::from(w) * u64::from(h) * 4 * frames as u64 <= linkprev::MAX_MOVING) {
         return Ok(Some(bytes));
     }
     Ok(Some(tokio::task::spawn_blocking(move || shrink(&bytes, THUMB_PX)).await??))
+}
+
+/// A message's file as it was sent. The media cache keeps what the server holds, so a file
+/// sealed with FLOE stays sealed there.
+async fn file(client: &Client, media: &Media, cache: bool) -> Result<Vec<u8>> {
+    let request = MediaRequestParameters { source: media.source.clone(), format: MediaFormat::File };
+    let bytes = client.media().get_media_content(&request, cache).await?;
+    match &media.floe {
+        Some(floe) => open_sealed(floe, bytes).await,
+        None => Ok(bytes),
+    }
+}
+
+async fn open_sealed(floe: &floe::Floe, sealed: Vec<u8>) -> Result<Vec<u8>> {
+    let floe = floe.clone();
+    tokio::task::spawn_blocking(move || floe.open(&sealed)).await?
 }
 
 /// A video sent without a thumbnail (bridges often leave it out) gets its first frame, read from
@@ -2829,8 +2850,7 @@ async fn poster(client: &Client, media: &Media, id: &str, dir: &Path, generation
     if cfg!(not(any(target_os = "android", target_os = "linux"))) || media.size.is_some_and(|s| s > MAX_POSTER_SOURCE) {
         return Ok(None);
     }
-    let request = MediaRequestParameters { source: media.source.clone(), format: MediaFormat::File };
-    let bytes = client.media().get_media_content(&request, true).await?;
+    let bytes = file(client, media, true).await?;
     if bytes.len() as u64 > MAX_POSTER_SOURCE {
         return Ok(None);
     }
@@ -2849,8 +2869,7 @@ async fn looping(client: &Client, media: &Media, id: &str, dir: &Path, generatio
     if media.size.is_some_and(|s| s > video::MAX_LOOP_SOURCE) {
         return Ok(None);
     }
-    let request = MediaRequestParameters { source: media.source.clone(), format: MediaFormat::File };
-    let bytes = client.media().get_media_content(&request, true).await?;
+    let bytes = file(client, media, true).await?;
     if bytes.len() as u64 > video::MAX_LOOP_SOURCE {
         return Ok(None);
     }
@@ -4062,7 +4081,13 @@ async fn to_msgs(room: &Room, events: &[TimelineEvent]) -> (Vec<Msg>, Vec<Msg>) 
         } else if let Some(poll) = poll_start(event) {
             m.poll = Some(poll);
         } else {
-            match event.raw().deserialize() {
+            let mut sealed = None;
+            let parsed: serde_json::Result<_> = event.raw().deserialize().or_else(|e| {
+                let (event, floe) = floe::readable(event.raw()).ok_or(e)?;
+                sealed = Some(floe);
+                Ok(event)
+            });
+            match parsed {
                 Ok(AnySyncTimelineEvent::MessageLike(AnySyncMessageLikeEvent::RoomMessage(SyncMessageLikeEvent::Original(e)))) => {
                     let (msgtype, mentions, reply) = match &e.content.relates_to {
                         Some(Relation::Replacement(r)) => {
@@ -4076,7 +4101,7 @@ async fn to_msgs(room: &Room, events: &[TimelineEvent]) -> (Vec<Msg>, Vec<Msg>) 
                         continue;
                     }
                     let (media, text) = content(msgtype);
-                    m.media = media;
+                    m.media = media.map(|media| Media { floe: sealed.take(), ..media });
                     if let MessageType::Location(l) = msgtype {
                         m.place = Place::parse(&l.geo_uri, &l.body);
                     }
@@ -4143,6 +4168,7 @@ fn sticker(content: &StickerEventContent) -> Media {
         looped: false,
         once: false,
         waveform: Vec::new(),
+        floe: None,
     }
 }
 
@@ -4200,6 +4226,7 @@ fn link_preview(content: &serde_json::Value) -> Option<Link> {
             thumb: None,
             once: false,
             waveform: Vec::new(),
+            floe: None,
         });
         let color = p.get(linkprev::COLOR_KEY).and_then(Value::as_str).and_then(linkprev::color).and_then(|hex| u32::from_str_radix(&hex[1..], 16).ok());
         let video = text("og:type").starts_with("video") || ["og:video", "og:video:url", "og:video:secure_url"].iter().any(|k| !text(k).is_empty());
@@ -4571,6 +4598,7 @@ fn content(msgtype: &MessageType) -> (Option<Media>, String) {
                 looped: false,
                 once: false,
                 waveform: Vec::new(),
+                floe: None,
             }
         }
         MessageType::Video(c) => {
@@ -4587,6 +4615,7 @@ fn content(msgtype: &MessageType) -> (Option<Media>, String) {
                 looped: false,
                 once: false,
                 waveform: Vec::new(),
+                floe: None,
             }
         }
         MessageType::Audio(c) => {
@@ -4604,6 +4633,7 @@ fn content(msgtype: &MessageType) -> (Option<Media>, String) {
                 looped: false,
                 once: false,
                 waveform: c.audio.as_ref().map(|a| voice::bars(a.waveform.iter().map(|v| v.get().into()))).unwrap_or_default(),
+                floe: None,
             }
         }
         MessageType::File(c) => {
@@ -4620,6 +4650,7 @@ fn content(msgtype: &MessageType) -> (Option<Media>, String) {
                 looped: false,
                 once: false,
                 waveform: Vec::new(),
+                floe: None,
             }
         }
         other => return (None, other.body().to_owned()),
@@ -4636,6 +4667,7 @@ fn content(msgtype: &MessageType) -> (Option<Media>, String) {
 
 mod location;
 mod contact;
+mod floe;
 pub(crate) mod edits;
 pub(crate) mod stickers;
 mod gifs;

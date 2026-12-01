@@ -58,7 +58,9 @@ them, and this app uses neither.
 
 The media cache inside `store/` is bounded: 400 MiB, 20 MiB a file, media not opened for 60 days
 (or the shorter time Settings keeps messages) removed by the SDK's daily cleanup. Settings, Data and
-storage empties it through the SDK; no other part of `store/` and no key is touched by that.
+storage empties it through the SDK; no other part of `store/` and no key is touched by that. A
+file Beeper's bridges seal with FLOE (`backend/floe.rs`) is cached as the server sent it, sealed,
+and opened in memory each time it is read.
 
 Plain on purpose, short-lived:
 
