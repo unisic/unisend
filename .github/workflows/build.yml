@@ -49,12 +49,16 @@ jobs:
           echo "ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0  appimagetool" | sha256sum -c
           chmod +x appimagetool
           APPIMAGETOOL="$PWD/appimagetool --appimage-extract-and-run" packaging/linux/appimage.sh target/release Unisend-x86_64.AppImage
+      # A release's AppImage names its newest sibling for AppImageUpdate and Gear Lever: the .zsync
+      # beside it gives its blocks and file name, so it is built under the name it is published as.
       - if: startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp Unisend-x86_64.AppImage "Unisend-${GITHUB_REF_NAME#v}-x86_64.AppImage"
-          gh release upload "$GITHUB_REF_NAME" "Unisend-${GITHUB_REF_NAME#v}-x86_64.AppImage" --clobber
+          name="Unisend-${GITHUB_REF_NAME#v}-x86_64.AppImage"
+          UPDATE_INFORMATION="gh-releases-zsync|${GITHUB_REPOSITORY%/*}|${GITHUB_REPOSITORY#*/}|latest|Unisend-*-x86_64.AppImage.zsync" \
+            APPIMAGETOOL="$PWD/appimagetool --appimage-extract-and-run" packaging/linux/appimage.sh target/release "$name"
+          gh release upload "$GITHUB_REF_NAME" "$name" "$name.zsync" --clobber
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: Unisend-x86_64.AppImage

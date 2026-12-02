@@ -4,6 +4,8 @@
 # the AppImage carries only what Unisend itself is.
 # Usage: packaging/linux/appimage.sh <dir with beeper-gpui> <out.AppImage>
 # Needs appimagetool on PATH or at $APPIMAGETOOL; it fetches its runtime from GitHub.
+# $UPDATE_INFORMATION, when set, is embedded for AppImageUpdate and Gear Lever, and appimagetool
+# writes <name of out.AppImage>.zsync in the current directory, to be published beside it.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 bin=${1:?usage: appimage.sh <dir with beeper-gpui> <out.AppImage>}
@@ -25,4 +27,4 @@ ln -s usr/share/icons/hicolor/256x256/apps/dev.gpui.beeper.png "$app/dev.gpui.be
 ln -s usr/bin/beeper-gpui "$app/AppRun"
 # Unquoted: APPIMAGETOOL may carry a flag, as "appimagetool --appimage-extract-and-run" where FUSE is missing.
 # shellcheck disable=SC2086
-ARCH=x86_64 $tool --no-appstream "$app" "$out"
+ARCH=x86_64 $tool --no-appstream ${UPDATE_INFORMATION:+-u "$UPDATE_INFORMATION"} "$app" "$out"
