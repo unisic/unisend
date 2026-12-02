@@ -59,7 +59,7 @@ impl Sink {
         self.markup
     }
 
-    pub(super) async fn post(&mut self, entry: &mut Entry, body: &str, alert: bool, buttons: bool) {
+    pub(super) async fn post(&mut self, entry: &mut Entry, body: &str, alert: bool, sound: bool, buttons: bool) {
         // Plasma keeps a replaced notification's state: once its popup has timed out, a
         // replacement updates only the history. A new message gets a new notification.
         if alert && entry.id != 0 {
@@ -78,7 +78,7 @@ impl Sink {
             hints.insert("image-path", file_uri(&entry.icon).into());
         }
         let tone = crate::tones::current(entry.kind);
-        if alert && tone != crate::tones::Tone::None {
+        if sound && tone != crate::tones::Tone::None {
             // The tone's file once written; the theme's message sound before.
             match crate::tones::file(&tone) {
                 Some(path) => hints.insert("sound-file", path.to_string_lossy().into_owned().into()),

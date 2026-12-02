@@ -61,16 +61,16 @@ impl Sink {
         }
     }
 
-    pub(super) async fn post(&mut self, entry: &mut Entry, body: &str, alert: bool, buttons: bool) {
-        match self.show(entry, body, alert, buttons) {
+    pub(super) async fn post(&mut self, entry: &mut Entry, body: &str, alert: bool, sound: bool, buttons: bool) {
+        match self.show(entry, body, alert, sound, buttons) {
             Ok(toast) => drop(self.toasts.insert(entry.chat.clone(), toast)),
             Err(e) => log::warn!("notification: {e}"),
         }
     }
 
-    fn show(&self, entry: &Entry, body: &str, alert: bool, buttons: bool) -> windows::core::Result<ToastNotification> {
+    fn show(&self, entry: &Entry, body: &str, alert: bool, sound: bool, buttons: bool) -> windows::core::Result<ToastNotification> {
         let document = XmlDocument::new()?;
-        document.LoadXml(&HSTRING::from(toast_xml(entry, body, alert, buttons)))?;
+        document.LoadXml(&HSTRING::from(toast_xml(entry, body, sound, buttons)))?;
         let toast = ToastNotification::CreateToastNotification(&document)?;
         // A later toast with the same tag and group takes this one's place.
         toast.SetTag(&HSTRING::from(tag(&entry.chat)))?;
@@ -112,13 +112,13 @@ fn tag(chat: &str) -> String {
     format!("{:016x}", hasher.finish())
 }
 
-fn toast_xml(entry: &Entry, body: &str, alert: bool, buttons: bool) -> String {
+fn toast_xml(entry: &Entry, body: &str, sound: bool, buttons: bool) -> String {
     let image = if entry.icon.is_empty() {
         String::new()
     } else {
         format!(r#"<image placement="appLogoOverride" hint-crop="circle" src="{}"/>"#, escape(&file_uri(&format!("/{}", entry.icon.replace('\\', "/")))))
     };
-    let audio = if alert { r#"<audio src="ms-winsoundevent:Notification.IM"/>"# } else { r#"<audio silent="true"/>"# };
+    let audio = if sound { r#"<audio src="ms-winsoundevent:Notification.IM"/>"# } else { r#"<audio silent="true"/>"# };
     let actions = if buttons {
         format!(
             concat!(

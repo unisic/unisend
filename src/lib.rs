@@ -170,6 +170,8 @@ fn open(cx: &mut App, dir: PathBuf, window_bounds: Option<WindowBounds>) {
     settings.notify_shows.apply();
     #[cfg(not(target_os = "android"))]
     notify::show_earlier(settings.notify_earlier);
+    #[cfg(not(target_os = "android"))]
+    notify::quiet_busy(settings.notify_cooldown);
     settings.sounds.apply();
     quiet::apply(&settings.chat_notify, &settings.profiles);
     apply_language(&mut settings, &dir);
@@ -474,6 +476,10 @@ pub(crate) struct Settings {
     /// Whether a desktop notification shows a chat's earlier messages under the newest.
     #[serde(default)]
     pub notify_earlier: bool,
+    /// Whether a desktop chat that keeps getting messages sounds only once, then again after five
+    /// minutes without one.
+    #[serde(default = "Settings::private_by_default")]
+    pub notify_cooldown: bool,
     /// The sound each kind of chat's notification plays.
     #[serde(default)]
     pub sounds: tones::Sounds,
@@ -524,7 +530,7 @@ impl Settings {
 
     fn load(dir: &std::path::Path) -> Self {
         let stored = std::fs::read(Self::path(dir)).ok().and_then(|raw| Self::parse(&raw));
-        stored.unwrap_or(Self { theme: ThemeChoice::default(), language: Default::default(), incognito: true, chat_color: ChatColor::default(), emoji_font: None, text_size: Default::default(), wallpaper: Default::default(), wallpaper_dim: ui::appearance::default_dim(), lock: Default::default(), stay_connected: true, swipe_left: ui::rowswipe::SwipeAction::left_default(), swipe_right: ui::rowswipe::SwipeAction::right_default(), incognito_keyboard: true, link_previews: true, receipts: Default::default(), incoming: Default::default(), send_typing: true, enter_sends: true, reduce_motion: false, large_emoji: true, mute_until: Default::default(), mute_until_added: Default::default(), account: 0, shared_inbox: Vec::new(), notify_shows: Default::default(), notify_earlier: false, sounds: Default::default(), folder: Default::default(), folders: Vec::new(), folders_hidden: Vec::new(), reactions: Vec::new(), double_tap: None, media: Default::default(), keep_muted_archived: false, chat_looks: Default::default(), chat_notify: Default::default(), profiles: Default::default() })
+        stored.unwrap_or(Self { theme: ThemeChoice::default(), language: Default::default(), incognito: true, chat_color: ChatColor::default(), emoji_font: None, text_size: Default::default(), wallpaper: Default::default(), wallpaper_dim: ui::appearance::default_dim(), lock: Default::default(), stay_connected: true, swipe_left: ui::rowswipe::SwipeAction::left_default(), swipe_right: ui::rowswipe::SwipeAction::right_default(), incognito_keyboard: true, link_previews: true, receipts: Default::default(), incoming: Default::default(), send_typing: true, enter_sends: true, reduce_motion: false, large_emoji: true, mute_until: Default::default(), mute_until_added: Default::default(), account: 0, shared_inbox: Vec::new(), notify_shows: Default::default(), notify_earlier: false, notify_cooldown: true, sounds: Default::default(), folder: Default::default(), folders: Vec::new(), folders_hidden: Vec::new(), reactions: Vec::new(), double_tap: None, media: Default::default(), keep_muted_archived: false, chat_looks: Default::default(), chat_notify: Default::default(), profiles: Default::default() })
     }
 
     /// The ends of the timed mutes of the account in `slot`.
@@ -1022,6 +1028,9 @@ pub(crate) struct Notice<'a> {
     pub alert: bool,
     /// Shown without sound or vibration: the chat's own setting.
     pub quiet: bool,
+    /// A pinned chat sounds for every message, past the notification cooldown (desktop).
+    #[cfg_attr(target_os = "android", allow(dead_code))]
+    pub pinned: bool,
 }
 
 /// What stands for a chat or a person without a picture: the first letter or digit of each of the
@@ -1757,7 +1766,7 @@ mod tests {
     fn a_notification_shows_only_what_the_setting_lets_it() {
         use super::{Notice, NotifyShows, backend::Note};
         let note = Note { id: "$e".into(), sender: "Ann".into(), text: "secret".into(), ts: 1, mention: true };
-        let notice = Notice { chat: "!a:x", name: "Book club", group: true, icon: "/pic.png", note: &note, alert: true, quiet: false };
+        let notice = Notice { chat: "!a:x", name: "Book club", group: true, icon: "/pic.png", note: &note, alert: true, quiet: false, pinned: false };
         let seen = |shows: NotifyShows| {
             let mut out = None;
             shows.redact(&notice, |n| out = Some((n.chat.to_owned(), n.name.to_owned(), n.icon.to_owned(), n.note.sender.clone(), n.note.text.clone(), n.note.mention)));

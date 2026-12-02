@@ -968,17 +968,31 @@ impl BeeperApp {
         // Android's conversation notification keeps its own history.
         #[cfg(not(target_os = "android"))]
         let page = page.child({
-            let weak = cx.entity().downgrade();
-            card(cx).child(row(t!("Show earlier messages"), t!("Off: a notification shows only the newest message of its chat."), cx).child(
-                Switch::new("notify-earlier").checked(self.settings.notify_earlier).on_click(move |on, _, cx| {
+            let toggle = |id: &'static str, on: bool, set: fn(&mut crate::Settings, bool), cx: &mut Context<Self>| {
+                let weak = cx.entity().downgrade();
+                Switch::new(id).checked(on).on_click(move |on, _, cx| {
                     let _ = weak.update(cx, |this, cx| {
-                        this.settings.notify_earlier = *on;
-                        crate::notify::show_earlier(*on);
+                        set(&mut this.settings, *on);
+                        crate::notify::show_earlier(this.settings.notify_earlier);
+                        crate::notify::quiet_busy(this.settings.notify_cooldown);
                         this.settings.save(&this.dir);
                         cx.notify();
                     });
-                }),
-            ))
+                })
+            };
+            card(cx)
+                .child(row(t!("Show earlier messages"), t!("Off: a notification shows only the newest message of its chat."), cx).child(toggle(
+                    "notify-earlier",
+                    self.settings.notify_earlier,
+                    |s, on| s.notify_earlier = on,
+                    cx,
+                )))
+                .child(row(t!("Notification cooldown"), t!("A chat that keeps getting messages sounds once, then again after 5 minutes without one. Pinned chats always sound."), cx).child(toggle(
+                    "notify-cooldown",
+                    self.settings.notify_cooldown,
+                    |s, on| s.notify_cooldown = on,
+                    cx,
+                )))
         });
         // Windows and macOS play the system's sound, which their own settings choose.
         let page = page.when(cfg!(any(target_os = "android", target_os = "linux")), |page| {

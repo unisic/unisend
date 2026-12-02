@@ -50,12 +50,14 @@ const RETRY_SOON: Duration = Duration::from_secs(5);
 /// wave in a room) otherwise makes the desktop draw a popup and play a sound for every sync, which
 /// can stall a Plasma session; messages in between update the notifications in place, silently.
 const ALERT_GAP: Duration = Duration::from_secs(3);
+/// How long a chat goes without messages before its next one sounds again, with `QUIET_BUSY` on.
+const BUSY_GAP: Duration = Duration::from_secs(5 * 60);
 /// macOS takes the bundle's identifier, the same.
 #[cfg(not(target_os = "macos"))]
 use crate::APP_ID;
 
 enum Req {
-    Show { chat: String, name: String, icon: String, id: String, line: String, alert: bool, quiet: bool, kind: crate::tones::Kind },
+    Show { chat: String, name: String, icon: String, id: String, line: String, alert: bool, quiet: bool, pinned: bool, kind: crate::tones::Kind },
     /// Message `id` was edited to `line`, or deleted (`None`).
     Amend { chat: String, id: String, line: Option<String> },
     Close(String),
@@ -136,8 +138,16 @@ fn earlier() -> bool {
     EARLIER.load(std::sync::atomic::Ordering::Relaxed)
 }
 
+/// Whether a busy chat stays silent (`Settings::notify_quiet_busy`): its notification sounds only
+/// for a message after `BUSY_GAP` without one. Pinned chats are exempt.
+static QUIET_BUSY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+
+pub(crate) fn quiet_busy(on: bool) {
+    QUIET_BUSY.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
 pub(crate) fn show(notice: &crate::Notice) {
-    request(Req::Show { chat: notice.chat.into(), name: notice.name.into(), icon: notice.icon.into(), id: notice.note.id.clone(), line: line(notice), alert: notice.alert, quiet: notice.quiet, kind: crate::tones::Kind::of(notice.group, notice.note.mention) });
+    request(Req::Show { chat: notice.chat.into(), name: notice.name.into(), icon: notice.icon.into(), id: notice.note.id.clone(), line: line(notice), alert: notice.alert, quiet: notice.quiet, pinned: notice.pinned, kind: crate::tones::Kind::of(notice.group, notice.note.mention) });
 }
 
 /// The notice's message as its notification shows it again, edited, or with `gone` deleted.
@@ -231,6 +241,8 @@ struct Entry {
     /// What its last message was, for the sound (Linux).
     #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
     kind: crate::tones::Kind,
+    /// When the chat's last sync with a message came; the entry goes once read, and the clock with it.
+    last: Option<Instant>,
 }
 
 impl Entry {
@@ -271,7 +283,7 @@ impl Shown {
     /// Adds a line to the chat's notification and moves it to the back. Returns the entry dropped
     /// to stay within `MAX_CHATS`.
     fn add(&mut self, chat: &str, name: &str, id: &str, line: &str, icon: String) -> Option<Entry> {
-        let mut entry = self.remove(chat).unwrap_or_else(|| Entry { chat: chat.into(), name: String::new(), id: 0, lines: VecDeque::new(), icon: String::new(), kind: crate::tones::Kind::Direct });
+        let mut entry = self.remove(chat).unwrap_or_else(|| Entry { chat: chat.into(), name: String::new(), id: 0, lines: VecDeque::new(), icon: String::new(), kind: crate::tones::Kind::Direct, last: None });
         entry.name = kept(name);
         entry.push(id, line);
         if !icon.is_empty() {
@@ -411,24 +423,30 @@ pub(crate) async fn serve(dir: PathBuf) {
             }
             () = tokio::time::sleep_until((service.tried + service.wait).into()), if service.sink.is_none() => service.open().await,
             req = requests.recv() => match req {
-                Some(Req::Show { chat, name, icon, id, line, alert, quiet, kind }) => {
+                Some(Req::Show { chat, name, icon, id, line, alert, quiet, pinned, kind }) => {
                     if let Some(old) = shown.add(&chat, &name, &id, &line, icon) {
                         drop_entry(service.sink.as_mut(), old).await;
                     }
+                    let now = Instant::now();
+                    let mut fresh = true;
                     if let Some(entry) = shown.get(&chat) {
                         entry.kind = kind;
+                        if alert {
+                            fresh = rings(&mut entry.last, now);
+                        }
                     }
                     // Earlier messages of one sync only add their lines: the last one posts them all.
                     if alert && let Some(sink) = service.sink().await {
-                        let loud = !quiet && due(&mut alerted, Instant::now());
-                        post(sink, &mut shown, &chat, loud).await;
+                        let loud = !quiet && due(&mut alerted, now);
+                        let sound = loud && (fresh || pinned || !QUIET_BUSY.load(std::sync::atomic::Ordering::Relaxed));
+                        post(sink, &mut shown, &chat, loud, sound).await;
                     }
                 }
                 Some(Req::Amend { chat, id, line }) => match shown.amend(&chat, &id, line.as_deref()) {
                     Amended::No => {}
                     Amended::Changed => {
                         if let Some(sink) = service.sink.as_mut() {
-                            post(sink, &mut shown, &chat, false).await;
+                            post(sink, &mut shown, &chat, false, false).await;
                         }
                     }
                     Amended::Gone(old) => drop_entry(service.sink.as_mut(), old).await,
@@ -578,13 +596,20 @@ fn due(last: &mut Option<Instant>, now: Instant) -> bool {
     true
 }
 
-/// Posts the chat's notification as it now reads.
-async fn post(sink: &mut Sink, shown: &mut Shown, chat: &str, alert: bool) {
+/// Whether a chat's message comes after `BUSY_GAP` without one; notes it as the chat's last.
+fn rings(last: &mut Option<Instant>, now: Instant) -> bool {
+    let fresh = last.is_none_or(|at| now.duration_since(at) >= BUSY_GAP);
+    *last = Some(now);
+    fresh
+}
+
+/// Posts the chat's notification as it now reads; `alert` pops it up, `sound` also plays its sound.
+async fn post(sink: &mut Sink, shown: &mut Shown, chat: &str, alert: bool, sound: bool) {
     let Some(entry) = shown.get(chat) else { return };
     // Showing nothing reads as the lock does: "New message" under the app's name, no buttons.
     let locked = locked() || crate::NotifyShows::current() == crate::NotifyShows::Nothing;
     let text = entry.text(sink.markup(), locked, earlier());
-    sink.post(entry, &text, alert, !locked).await;
+    sink.post(entry, &text, alert, sound, !locked).await;
     shown.renumbered(chat);
 }
 
@@ -593,7 +618,7 @@ async fn quiet_line(sink: &mut Sink, shown: &mut Shown, chat: &str, line: String
     let Some(entry) = shown.get(chat) else { return };
     entry.push("", &line);
     let text = entry.text(sink.markup(), false, earlier());
-    sink.post(entry, &text, false, true).await;
+    sink.post(entry, &text, false, false, true).await;
     shown.renumbered(chat);
 }
 
@@ -607,6 +632,15 @@ mod tests {
         let mut last = None;
         let loud: Vec<bool> = (0..7).map(|n| due(&mut last, start + Duration::from_secs(n))).collect();
         assert_eq!(loud, [true, false, false, true, false, false, true]);
+    }
+
+    #[test]
+    fn a_busy_chat_sounds_again_after_five_quiet_minutes() {
+        let start = Instant::now();
+        let mut last = None;
+        let at = |minutes: u64| start + Duration::from_secs(minutes * 60);
+        let rang: Vec<bool> = [0, 1, 4, 8, 13].map(|m| rings(&mut last, at(m))).into();
+        assert_eq!(rang, [true, false, false, false, true], "each message restarts the five minutes");
     }
 
     #[test]

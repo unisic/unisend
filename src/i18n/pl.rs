@@ -402,6 +402,8 @@ pub(super) static TEXT: &[(&str, &str)] = &[
     ("Leave chat", "Opuść czat"),
     ("Leave {name}?", "Opuścić {name}?"),
     ("Large emoji", "Duże emoji"),
+    ("Notification cooldown", "Wyciszanie aktywnych czatów"),
+    ("A chat that keeps getting messages sounds once, then again after 5 minutes without one. Pinned chats always sound.", "Czat, w którym ciągle przychodzą wiadomości, odtwarza dźwięk raz, a ponownie dopiero po 5 minutach bez wiadomości. Przypięte czaty zawsze odtwarzają dźwięk."),
     ("Show earlier messages", "Pokazuj wcześniejsze wiadomości"),
     ("Off: a notification shows only the newest message of its chat.", "Wyłączone: powiadomienie pokazuje tylko najnowszą wiadomość z czatu."),
     ("Light", "Jasny"),

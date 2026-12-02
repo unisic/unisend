@@ -55,7 +55,7 @@ pub(super) struct Asked {
 const PARTS: [&[&str]; 6] = [
     &["theme", "language", "chat_colour", "text_size", "wallpaper", "wallpaper_dim", "reduce_motion", "large_emoji", "emoji_font"],
     &["swipe_left", "swipe_right", "enter_sends", "receipts", "incoming", "reactions", "double_tap", "folder", "folders", "folders_hidden", "keep_muted_archived"],
-    &["notify_shows", "notify_earlier", "sounds", "profiles"],
+    &["notify_shows", "notify_earlier", "notify_cooldown", "sounds", "profiles"],
     &["incognito", "incognito_keyboard", "link_previews", "send_typing"],
     &["media"],
     &["mute_until", "chat_notify", "chat_looks"],
@@ -516,6 +516,8 @@ impl BeeperApp {
         s.notify_shows.apply();
         #[cfg(not(target_os = "android"))]
         crate::notify::show_earlier(s.notify_earlier);
+        #[cfg(not(target_os = "android"))]
+        crate::notify::quiet_busy(s.notify_cooldown);
         s.sounds.apply();
         crate::quiet::apply(&s.chat_notify, &s.profiles);
         crate::ime::set_incognito(s.incognito_keyboard);
