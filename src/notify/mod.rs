@@ -46,6 +46,10 @@ const RETRY_FIRST: Duration = Duration::from_secs(2);
 const RETRY_MAX: Duration = Duration::from_secs(5 * 60);
 /// A message waiting for a service that is not there asks again, at most this often.
 const RETRY_SOON: Duration = Duration::from_secs(5);
+/// Least time between two notifications that pop up and sound, across all chats. A flood (a spam
+/// wave in a room) otherwise makes the desktop draw a popup and play a sound for every sync, which
+/// can stall a Plasma session; messages in between update the notifications in place, silently.
+const ALERT_GAP: Duration = Duration::from_secs(3);
 /// macOS takes the bundle's identifier, the same.
 #[cfg(not(target_os = "macos"))]
 use crate::APP_ID;
@@ -118,6 +122,18 @@ fn to_ui(msg: ToUi) {
     if TO_UI.get().is_some_and(|tx| tx.try_send(msg).is_err()) {
         log::warn!("notification click dropped");
     }
+}
+
+/// Whether a chat's notification shows its earlier messages under the newest
+/// (`Settings::notify_earlier`); the backend posts from its own thread.
+static EARLIER: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+pub(crate) fn show_earlier(on: bool) {
+    EARLIER.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
+fn earlier() -> bool {
+    EARLIER.load(std::sync::atomic::Ordering::Relaxed)
 }
 
 pub(crate) fn show(notice: &crate::Notice) {
@@ -225,12 +241,14 @@ impl Entry {
         self.lines.push_back((id.into(), kept(line)));
     }
 
-    /// The notification's text: the last `SHOWN` messages, or only that there is one while locked.
-    fn text(&self, markup: bool, locked: bool) -> String {
+    /// The notification's text: the last `SHOWN` messages with `EARLIER` on, else the newest, or
+    /// only that there is one while locked.
+    fn text(&self, markup: bool, locked: bool, earlier: bool) -> String {
         if locked {
             return t!("New message").to_owned();
         }
-        body(self.lines.iter().skip(self.lines.len().saturating_sub(SHOWN)).map(|(_, line)| line), markup)
+        let shown = if earlier { SHOWN } else { 1 };
+        body(self.lines.iter().skip(self.lines.len().saturating_sub(shown)).map(|(_, line)| line), markup)
     }
 }
 
@@ -380,6 +398,7 @@ pub(crate) async fn serve(dir: PathBuf) {
     let mut service = Service { sink: None, tried: Instant::now(), wait: RETRY_FIRST };
     service.open().await;
     let mut shown = Shown::default();
+    let mut alerted: Option<Instant> = None;
     loop {
         tokio::select! {
             // A notification closed before a newer message came is forgotten first, so the closing
@@ -401,7 +420,8 @@ pub(crate) async fn serve(dir: PathBuf) {
                     }
                     // Earlier messages of one sync only add their lines: the last one posts them all.
                     if alert && let Some(sink) = service.sink().await {
-                        post(sink, &mut shown, &chat, !quiet).await;
+                        let loud = !quiet && due(&mut alerted, Instant::now());
+                        post(sink, &mut shown, &chat, loud).await;
                     }
                 }
                 Some(Req::Amend { chat, id, line }) => match shown.amend(&chat, &id, line.as_deref()) {
@@ -549,12 +569,21 @@ async fn on_event(sink: &mut Sink, shown: &mut Shown, ev: Event) {
     }
 }
 
+/// Whether a notification may pop up and sound now, `ALERT_GAP` after the last one that did.
+fn due(last: &mut Option<Instant>, now: Instant) -> bool {
+    if last.is_some_and(|at| now.duration_since(at) < ALERT_GAP) {
+        return false;
+    }
+    *last = Some(now);
+    true
+}
+
 /// Posts the chat's notification as it now reads.
 async fn post(sink: &mut Sink, shown: &mut Shown, chat: &str, alert: bool) {
     let Some(entry) = shown.get(chat) else { return };
     // Showing nothing reads as the lock does: "New message" under the app's name, no buttons.
     let locked = locked() || crate::NotifyShows::current() == crate::NotifyShows::Nothing;
-    let text = entry.text(sink.markup(), locked);
+    let text = entry.text(sink.markup(), locked, earlier());
     sink.post(entry, &text, alert, !locked).await;
     shown.renumbered(chat);
 }
@@ -563,7 +592,7 @@ async fn post(sink: &mut Sink, shown: &mut Shown, chat: &str, alert: bool) {
 async fn quiet_line(sink: &mut Sink, shown: &mut Shown, chat: &str, line: String) {
     let Some(entry) = shown.get(chat) else { return };
     entry.push("", &line);
-    let text = entry.text(sink.markup(), false);
+    let text = entry.text(sink.markup(), false, earlier());
     sink.post(entry, &text, false, true).await;
     shown.renumbered(chat);
 }
@@ -573,6 +602,14 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_flood_pops_up_and_sounds_once_per_gap() {
+        let start = Instant::now();
+        let mut last = None;
+        let loud: Vec<bool> = (0..7).map(|n| due(&mut last, start + Duration::from_secs(n))).collect();
+        assert_eq!(loud, [true, false, false, true, false, false, true]);
+    }
+
+    #[test]
     fn a_body_keeps_the_last_messages_on_one_line_each_and_escapes_markup() {
         let mut shown = Shown::default();
         for n in 0..KEPT + 2 {
@@ -580,11 +617,12 @@ mod tests {
         }
         let entry = shown.get("!a:x").unwrap();
         assert_eq!(entry.lines.len(), KEPT);
-        let text = entry.text(false, false);
+        assert_eq!(entry.text(false, false, false), "Ann: 9", "only the newest message when asked");
+        let text = entry.text(false, false, true);
         assert_eq!(text.lines().count(), SHOWN);
         assert!(text.ends_with("Ann: 9"), "the newest message shows");
         assert_eq!(body(&["a <b> & c\nd".to_owned()], true), "a &lt;b&gt; &amp; c d");
-        assert_eq!(entry.text(false, true), t!("New message"), "no text while the app is locked");
+        assert_eq!(entry.text(false, true, true), t!("New message"), "no text while the app is locked");
     }
 
     #[test]
@@ -649,7 +687,7 @@ mod tests {
         assert!(matches!(shown.amend("!a:x", "", None), Amended::No), "the app's own lines are not messages");
         assert!(matches!(shown.amend("!a:x", "$1", Some("Ann: hello")), Amended::Changed));
         assert!(matches!(shown.amend("!a:x", "$2", None), Amended::Changed));
-        assert_eq!(shown.get("!a:x").unwrap().text(false, false), "Ann: hello\nYou: ok");
+        assert_eq!(shown.get("!a:x").unwrap().text(false, false, true), "Ann: hello\nYou: ok");
         let Amended::Gone(gone) = shown.amend("!a:x", "$1", None) else { panic!("only the reply is left") };
         assert_eq!(gone.chat, "!a:x");
         assert!(shown.get("!a:x").is_none());

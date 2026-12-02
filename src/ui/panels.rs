@@ -965,6 +965,21 @@ impl BeeperApp {
         let shows = link(shows.id(), shows.title(), self.settings.notify_shows.label().into(), None, Some(IconName::ChevronRight), cx)
             .on_click(cx.listener(move |this, _, _, cx| this.open_page(shows, cx)));
         let page = v_flex().gap(px(GAP * 2.)).child(card(cx).child(shows).child(self.profiles_entry(cx)));
+        // Android's conversation notification keeps its own history.
+        #[cfg(not(target_os = "android"))]
+        let page = page.child({
+            let weak = cx.entity().downgrade();
+            card(cx).child(row(t!("Show earlier messages"), t!("Off: a notification shows only the newest message of its chat."), cx).child(
+                Switch::new("notify-earlier").checked(self.settings.notify_earlier).on_click(move |on, _, cx| {
+                    let _ = weak.update(cx, |this, cx| {
+                        this.settings.notify_earlier = *on;
+                        crate::notify::show_earlier(*on);
+                        this.settings.save(&this.dir);
+                        cx.notify();
+                    });
+                }),
+            ))
+        });
         // Windows and macOS play the system's sound, which their own settings choose.
         let page = page.when(cfg!(any(target_os = "android", target_os = "linux")), |page| {
             page.child(section(t!("Sounds"), cx).child(card(cx).children([(Page::SoundDirect, Kind::Direct), (Page::SoundGroup, Kind::Group), (Page::SoundMention, Kind::Mention)].map(|(sound, kind)| {
