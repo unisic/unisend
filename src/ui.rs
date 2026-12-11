@@ -2952,10 +2952,13 @@ impl BeeperApp {
                     if pile.is_empty() {
                         return top;
                     }
-                    // The others peek out below and to the right, the nearest on top.
+                    // The others peek out below and to the right, the nearest on top, cut to the top
+                    // one's shape so only the step shows.
                     let under: Vec<_> = pile.iter().take(2).enumerate().rev().filter_map(|(i, row)| {
                         let at = px(PILE_STEP * (i + 1) as f32);
-                        Some(div().absolute().top(at).left(at).child(this.render_media(row, row.media.as_ref()?, room, caption_w, RADIUS - pad_x, window, cx)))
+                        let mut shaped = row.media.clone()?;
+                        shaped.dims = media.dims;
+                        Some(div().absolute().top(at).left(at).child(this.render_media(row, &shaped, room, caption_w, RADIUS - pad_x, window, cx)))
                     }).collect();
                     let count = div().absolute().top(px(8.)).right(px(lift + 8.)).px(px(8.)).py(px(2.)).rounded_full().bg(gpui_kit::black().opacity(0.55)).text_color(gpui_kit::white()).text_size(fs(12.)).child((pile.len() + 1).to_string());
                     div().relative().pr(px(lift)).pb(px(lift)).children(under).child(top).child(count).into_any_element()
