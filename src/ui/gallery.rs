@@ -719,6 +719,8 @@ impl BeeperApp {
                 }),
             )
             .flex_1()
+            // A list's least height is the whole sheet; without this it pushes the actions off screen.
+            .min_h_0()
             .into_any_element()
         };
 
