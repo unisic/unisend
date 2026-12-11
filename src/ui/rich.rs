@@ -216,9 +216,7 @@ pub(super) fn linked(id: String, order: u64, text: SharedString, styled: StyledT
                 && let Some(at) = links.iter().position(|r| r.contains(&ix))
                 && !base::TextSelection::has_selection(window, cx)
             {
-                // The bubble under the text opens the message's menu on a click; a link does not. The
-                // selection the press began would miss this release and follow the pointer.
-                base::TextSelection::end(window, cx);
+                // The bubble under the text opens the message's menu on a click; a link does not.
                 cx.stop_propagation();
                 follow(cx, &targets[at]);
             }
@@ -237,6 +235,24 @@ pub(super) fn press_on_text() -> bool {
     let on = ON_TEXT.replace(false);
     LAST_ON_TEXT.set(on);
     on
+}
+
+/// Ends a mouse selection whose release never reached the selection layer (a click handler that
+/// stops it), so the pointer moving with no button held does not go on selecting. One state lookup
+/// per mouse move while drawn; desktop only, where a mouse selects.
+pub(super) fn end_released_selection() -> impl IntoElement {
+    canvas(
+        |_, _, _| {},
+        |_, _, window, _| {
+            window.on_mouse_event(|e: &MouseMoveEvent, phase, window, cx| {
+                if phase.capture() && e.pressed_button != Some(MouseButton::Left) {
+                    base::TextSelection::end(window, cx);
+                }
+            });
+        },
+    )
+    .absolute()
+    .size_0()
 }
 
 /// Whether the last press landed on a message's text, for the click it ends.

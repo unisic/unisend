@@ -5620,7 +5620,8 @@ impl BeeperApp {
             })
             .bg(p.ground)
             .text_color(p.text)
-            .child(crate::ime::taps());
+            .child(crate::ime::taps())
+            .when(!gpui_kit::is_mobile(), |el| el.child(rich::end_released_selection()));
         match self.screen {
             Screen::Starting => root
                 .items_center()
