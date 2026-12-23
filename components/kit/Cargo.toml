@@ -1,0 +1,34 @@
+[package]
+name = "gpui-kit"
+version = "0.6.5"
+description = "GPUI Kit: one dependency for building desktop applications with GPUI, GPUI Base, GPUI Component and default assets."
+keywords = ["desktop", "gpui", "shadcn", "ui", "uikit"]
+categories = ["gui"]
+license = "Apache-2.0"
+documentation = "https://docs.rs/gpui-kit"
+homepage = "https://gpui-kit.com"
+repository = "https://github.com/longbridge/gpui-kit"
+readme = "README.md"
+publish = false
+edition.workspace = true
+
+[features]
+default = ["component", "assets"]
+# The styled component library, `gpui_kit::component`. Initializes `gpui-base` too.
+component = ["dep:gpui-component"]
+# The default icon set for `gpui-component`, `gpui_kit::assets`.
+assets = ["dep:gpui-kit-assets"]
+# GPUI's test harness, native-platform rendering, and Kit UI test helpers.
+test-support = ["gpui/test-support", "gpui_platform/test-support", "gpui-base/test-support", "gpui-component?/test-support"]
+# Frame-event instrumentation remains opt-in for performance builds.
+profiler = ["gpui/profiler"]
+inspector = ["gpui/inspector", "gpui-base/inspector", "gpui-component?/inspector"]
+
+[dependencies]
+gpui.workspace = true
+gpui-base.workspace = true
+gpui-component = { workspace = true, optional = true }
+gpui-kit-assets = { workspace = true, optional = true }
+
+[target.'cfg(not(any(target_os = "ios", target_os = "android")))'.dependencies]
+gpui_platform.workspace = true

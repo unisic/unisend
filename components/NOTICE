@@ -1,0 +1,10 @@
+The crates in this directory started as a copy of gpui-kit
+(https://github.com/longbridge/gpui-kit, commit 13c716b687b47f96a677aaf46c8fa341fa7208da):
+crates/base, crates/component, crates/component-macros, crates/assets and crates/kit.
+
+Copyright 2024 - 2026 Longbridge. Licensed under the Apache License, Version 2.0
+(LICENSE-APACHE in this directory). The icons in assets/assets/icons are Lucide icons,
+under the license in assets/LICENSE-LUCIDE.
+
+Unisend changed them: modules Unisend does not use were removed, and the code was moved
+from gpui-pre onto plain GPUI.

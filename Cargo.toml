@@ -14,9 +14,44 @@ path = "src/main.rs"
 
 # The browser for a network's sign-in on Linux (weblogin/): a program of its own, so that only it
 # links WebKitGTK and GTK 3 and Unisend starts without them.
+#
+# components/: the UI components Unisend draws with (text fields, buttons, switches, sliders,
+# tooltips, icons, theme, motion), on plain GPUI. Started from gpui-kit (Apache-2.0, Longbridge),
+# see components/NOTICE.
 [workspace]
-members = ["weblogin"]
+members = ["weblogin", "components/*"]
 default-members = [".", "weblogin"]
+
+[workspace.package]
+edition = "2024"
+
+# Versions as gpui-kit 13c716b pinned them; all already in Cargo.lock.
+[workspace.dependencies]
+gpui-kit = { path = "components/kit" }
+gpui-component = { path = "components/component" }
+gpui-base = { path = "components/base" }
+gpui-component-macros = { path = "components/component-macros" }
+gpui-kit-assets = { path = "components/assets" }
+gpui = { package = "gpui-pre", version = "=0.3.6" }
+gpui_platform = { package = "gpui-pre-platform", version = "=0.3.6", features = ["font-kit", "x11", "wayland", "runtime_shaders"] }
+gpui_macros = { package = "gpui-pre-macros", version = "=0.3.6" }
+sum-tree = { package = "gpui-pre-sum-tree", version = "=0.3.6" }
+anyhow = "1"
+instant = { version = "0.1", features = ["wasm-bindgen"] }
+log = "0.4"
+lsp-types = { version = "0.97.0", features = ["proposed"] }
+notify = "7.0.0"
+raw-window-handle = "0.6.2"
+ropey = { version = "=2.0.0-beta.1", features = ["metric_chars", "metric_lines_lf", "metric_utf16"] }
+rust-i18n = "4.2.0"
+schemars = "1"
+serde = { version = "1.0.219", features = ["derive"] }
+serde_json = "1"
+serde_repr = "0.1"
+smallvec = "1"
+smol = "2"
+tracing = "0.1.41"
+windows = { version = "0.58.0", features = ["Wdk", "Wdk_System", "Wdk_System_SystemServices"] }
 
 [dependencies]
 anyhow = "1"
@@ -54,8 +89,8 @@ markdown = { version = "1", default-features = false }
 aws-lc-rs = { version = "1", default-features = false, features = ["aws-lc-sys"] }
 # Already in the tree (matrix-sdk): the data key is wiped from memory when dropped.
 zeroize = "1"
-# gpui-kit re-exports gpui (gpui-pre 0.3.6) and, on desktop, its platform layer.
-gpui-kit = { git = "https://github.com/longbridge/gpui-kit", rev = "13c716b687b47f96a677aaf46c8fa341fa7208da", default-features = false, features = ["component", "assets"] }
+# components/kit re-exports gpui and, on desktop, its platform layer.
+gpui-kit = { workspace = true, default-features = false, features = ["component", "assets"] }
 
 [target.'cfg(not(target_os = "android"))'.dependencies]
 env_logger = "0.11"
