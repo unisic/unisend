@@ -103,7 +103,7 @@ pub(crate) const SUPPORTED: bool = cfg!(any(target_os = "linux", target_os = "an
 
 /// Puts the chosen font in place of the bundled or system one. `false` when none is chosen or
 /// it cannot be read; then the choice is cleared and the caller sets up the default.
-pub(crate) fn apply(settings: &mut Settings, dir: &Path, cx: &mut gpui_kit::App) -> bool {
+pub(crate) fn apply(settings: &mut Settings, dir: &Path, cx: &mut gpui::App) -> bool {
     if !SUPPORTED || settings.emoji_font.is_none() {
         return false;
     }
@@ -122,7 +122,7 @@ pub(crate) fn apply(settings: &mut Settings, dir: &Path, cx: &mut gpui_kit::App)
 /// the emoji family, for systems whose own emoji font is COLRv1, which GPUI cannot draw (Fedora,
 /// Android 13+). Where Android's NotoColorEmoji is CBDT, gpui-mobile has loaded it and it stays.
 /// Elsewhere the system draws its own emoji (Apple's on macOS and iOS), which must stay first.
-pub(crate) fn use_bundled(dir: &Path, cx: &mut gpui_kit::App) {
+pub(crate) fn use_bundled(dir: &Path, cx: &mut gpui::App) {
     if !SUPPORTED {
         return;
     }
@@ -146,18 +146,18 @@ pub(crate) fn use_bundled(dir: &Path, cx: &mut gpui_kit::App) {
 /// and still finds ours, where requesting a family with no face left would panic in GPUI.
 /// With `dir`, the face is not Noto, which is then prepared behind it (see `noto`).
 /// shortcut: leans on that dropping, which removes the system's face; replace once GPUI can draw COLRv1.
-fn take_family(bytes: &'static [u8], dir: Option<&Path>, cx: &mut gpui_kit::App) -> bool {
+fn take_family(bytes: &'static [u8], dir: Option<&Path>, cx: &mut gpui::App) -> bool {
     if let Err(e) = cx.text_system().add_fonts(vec![bytes.into()]) {
         log::warn!("emoji font: {e}");
         return false;
     }
-    let _ = cx.text_system().resolve_font(&gpui_kit::font(FAMILY));
+    let _ = cx.text_system().resolve_font(&gpui::font(FAMILY));
     let noto = dir.and_then(|dir| noto(Path::new(SYSTEM_NOTO), dir, bytes)).filter(|noto| {
         let added = cx.text_system().add_fonts(vec![(*noto).into()]);
         added.map_err(|e| log::warn!("emoji font: Noto: {e}")).is_ok()
     });
     let families = std::iter::once(FAMILY).chain(noto.map(|_| NOTO_FAMILY)).map(Into::into).collect();
-    let _ = CHAIN.set(gpui_kit::FontFallbacks::from_fonts(families));
+    let _ = CHAIN.set(gpui::FontFallbacks::from_fonts(families));
     let _ = FACES.set(Faces { active: vec![bytes], noto });
     true
 }
@@ -385,7 +385,7 @@ fn fit(path: &Path, [em, ascent, descent, gap]: [i32; 4]) -> Result<(), String> 
     Ok(())
 }
 
-static CHAIN: OnceLock<gpui_kit::FontFallbacks> = OnceLock::new();
+static CHAIN: OnceLock<gpui::FontFallbacks> = OnceLock::new();
 
 /// For the root text style, once an emoji face with an 'm' is in (the user's or the bundled
 /// one): it then draws every grapheme whose first character the app's face lacks (and Noto behind
@@ -393,7 +393,7 @@ static CHAIN: OnceLock<gpui_kit::FontFallbacks> = OnceLock::new();
 /// come first (on Linux U+263A U+FE0F is otherwise a white glyph from Noto Sans Symbols). GPUI
 /// keeps a grapheme on the app's face when it has the first character: keycaps (ASCII) and, where
 /// the system's Inter 4 is the face picked, U+2764.
-pub(crate) fn fallbacks() -> Option<gpui_kit::FontFallbacks> {
+pub(crate) fn fallbacks() -> Option<gpui::FontFallbacks> {
     CHAIN.get().cloned()
 }
 
@@ -759,11 +759,11 @@ fn families(text: &str) -> Vec<(Range<usize>, &'static str)> {
 
 /// `text` with `marks` (sorted, apart) as `StyledText`, and each sequence of `families` set in its
 /// family. Marks are cut at the sequences' edges so a link or mention keeps its color around them.
-pub(crate) fn styled(text: impl Into<gpui_kit::SharedString>, marks: Vec<(Range<usize>, gpui_kit::HighlightStyle)>) -> gpui_kit::StyledText {
+pub(crate) fn styled(text: impl Into<gpui::SharedString>, marks: Vec<(Range<usize>, gpui::HighlightStyle)>) -> gpui::StyledText {
     let text = text.into();
     let found = families(&text);
     if found.is_empty() {
-        return gpui_kit::StyledText::new(text).with_highlights(marks);
+        return gpui::StyledText::new(text).with_highlights(marks);
     }
     let mut out = Vec::new();
     for (range, style) in marks {
@@ -792,7 +792,7 @@ pub(crate) fn styled(text: impl Into<gpui_kit::SharedString>, marks: Vec<(Range<
         }
     }
     out.sort_by_key(|(r, _)| r.start);
-    gpui_kit::StyledText::new(text).with_highlights(out).with_font_family_overrides(found.into_iter().map(|(r, family)| (r, family.into())))
+    gpui::StyledText::new(text).with_highlights(out).with_font_family_overrides(found.into_iter().map(|(r, family)| (r, family.into())))
 }
 
 #[cfg(test)]

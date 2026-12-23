@@ -7,7 +7,7 @@
 //! Android reads the network from `dev.gpui.beeper.Net` (`ConnectivityManager`: roaming, else
 //! metered or not) at most every `NET_EVERY`, one JNI call; a desktop counts as Wi-Fi.
 
-use gpui_kit::component::switch::Switch;
+use component::switch::Switch;
 
 use super::panels::{Page, card, footnote, link, row, section};
 use super::*;
@@ -194,7 +194,7 @@ impl BeeperApp {
     /// The Media auto-download section of Data and storage: a page per network on a phone, the
     /// Wi-Fi switches in place on a desktop.
     pub(super) fn render_download_section(&mut self, cx: &mut Context<Self>) -> Div {
-        let body = if gpui_kit::is_mobile() {
+        let body = if base::is_mobile() {
             let d = self.settings.media.download;
             let links = [(Page::DownloadMobile, d.mobile), (Page::DownloadWifi, d.wifi), (Page::DownloadRoaming, d.roaming)].map(|(page, bits)| {
                 link(page.id(), page.title(), summary(bits).into(), None, Some(IconName::ChevronRight), cx).on_click(cx.listener(move |this, _, _, cx| this.open_page(page, cx)))

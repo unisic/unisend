@@ -8,7 +8,7 @@ use super::panels::{Page, ROW_H, card, footnote, link, row, section};
 use super::disappear::timer_row;
 use super::*;
 use crate::i18n::{t, tn};
-use gpui_kit::component::switch::Switch;
+use component::switch::Switch;
 use serde::{Deserialize, Serialize};
 
 /// Custom folders kept. The chip row scrolls sideways and a longer one stops being a quick way to
@@ -341,7 +341,7 @@ impl BeeperApp {
                     .id("pill")
                     .relative()
                     .h(px(36.))
-                    .px(px(if gpui_kit::is_mobile() { GAP } else { 10. }))
+                    .px(px(if base::is_mobile() { GAP } else { 10. }))
                     .gap(px(6.))
                     .rounded_full()
                     .text_size(fs(14.))
@@ -488,7 +488,7 @@ impl BeeperApp {
         });
         let note = if count > 0 {
             t!("Folders are kept on this device only.").to_owned()
-        } else if gpui_kit::is_mobile() {
+        } else if base::is_mobile() {
             t!("Hold a chat and choose \"{action}\".", action = t!("Add to folder"))
         } else {
             t!("Right-click a chat and choose \"{action}\".", action = t!("Add to folder"))

@@ -117,7 +117,7 @@ impl Preview {
 /// Files wait in the tray over the composer instead of the full preview: a pointer and a
 /// keyboard, as on desktop.
 pub(super) fn tray() -> bool {
-    !gpui_kit::is_mobile()
+    !base::is_mobile()
 }
 
 const TRAY_CELL: f32 = 88.;
@@ -522,23 +522,23 @@ impl BeeperApp {
                     .when(trim_cur, |el| {
                         el.child(
                             round_button("preview-trim", IconName::Scissors, t!("Trim"), cx)
-                                .bg(gpui_kit::black().opacity(0.5))
-                                .text_color(gpui_kit::white())
+                                .bg(gpui::black().opacity(0.5))
+                                .text_color(gpui::white())
                                 .on_click(cx.listener(|this, _, _, cx| this.open_trim(this.preview.cur, cx))),
                         )
                     })
                     .when(edit_cur, |el| {
                         el.child(
                             round_button("preview-edit", IconName::Pencil, t!("Edit"), cx)
-                                .bg(gpui_kit::black().opacity(0.5))
-                                .text_color(gpui_kit::white())
+                                .bg(gpui::black().opacity(0.5))
+                                .text_color(gpui::white())
                                 .on_click(cx.listener(|this, _, window, cx| this.open_editor(this.preview.cur, window, cx))),
                         )
                     })
                     .child(
                         round_button("preview-remove", IconName::Trash, t!("Remove"), cx)
-                            .bg(gpui_kit::black().opacity(0.5))
-                            .text_color(gpui_kit::white())
+                            .bg(gpui::black().opacity(0.5))
+                            .text_color(gpui::white())
                             .on_click(cx.listener(|this, _, window, cx| this.remove_item(window, cx))),
                     ),
             );
@@ -587,7 +587,7 @@ impl BeeperApp {
                     .bg(p.text)
                     .text_color(p.ground)
                     .cursor_pointer()
-                    .when(!gpui_kit::is_mobile(), |el| el.hover(|el| el.bg(p.muted)))
+                    .when(!base::is_mobile(), |el| el.hover(|el| el.bg(p.muted)))
                     .active(|el| el.bg(p.muted))
                     .on_click(cx.listener(|this, _, window, cx| {
                         this.send_preview(window, cx);
@@ -602,7 +602,7 @@ impl BeeperApp {
                 .inset_0()
                 .pt(px(top))
                 .pb(px(bottom))
-                .bg(gpui_kit::black())
+                .bg(gpui::black())
                 .opacity(shown.progress)
                 .occlude()
                 .child(bar)
@@ -654,7 +654,7 @@ impl BeeperApp {
                             .flex()
                             .items_center()
                             .justify_center()
-                            .child(div().size(px(32.)).flex().items_center().justify_center().rounded_full().bg(gpui_kit::black().opacity(0.5)).text_color(gpui_kit::white()).child(Icon::new(IconName::Play).size_4())),
+                            .child(div().size(px(32.)).flex().items_center().justify_center().rounded_full().bg(gpui::black().opacity(0.5)).text_color(gpui::white()).child(Icon::new(IconName::Play).size_4())),
                     )
                 })
                 .child(
@@ -677,9 +677,9 @@ impl BeeperApp {
                                 .items_center()
                                 .justify_center()
                                 .rounded_full()
-                                .bg(gpui_kit::black().opacity(0.6))
-                                .text_color(gpui_kit::white())
-                                .hover(|el| el.bg(gpui_kit::black().opacity(0.8)))
+                                .bg(gpui::black().opacity(0.6))
+                                .text_color(gpui::white())
+                                .hover(|el| el.bg(gpui::black().opacity(0.8)))
                                 .child(Icon::new(IconName::X).size_3p5()),
                         ),
                 )
@@ -704,9 +704,9 @@ impl BeeperApp {
                                     .items_center()
                                     .justify_center()
                                     .rounded_full()
-                                    .bg(gpui_kit::black().opacity(0.6))
-                                    .text_color(gpui_kit::white())
-                                    .hover(|el| el.bg(gpui_kit::black().opacity(0.8)))
+                                    .bg(gpui::black().opacity(0.6))
+                                    .text_color(gpui::white())
+                                    .hover(|el| el.bg(gpui::black().opacity(0.8)))
                                     .child(Icon::new(if video { IconName::Scissors } else { IconName::Pencil }).size_3p5()),
                             ),
                     )
@@ -795,8 +795,8 @@ fn page(entry: &Entry, x: f32, width: f32, p: Palette) -> Div {
                     .items_center()
                     .justify_center()
                     .rounded_full()
-                    .bg(gpui_kit::black().opacity(0.5))
-                    .text_color(gpui_kit::white())
+                    .bg(gpui::black().opacity(0.5))
+                    .text_color(gpui::white())
                     .child(Icon::new(IconName::Play).size_6()),
             )
         })
@@ -840,8 +840,8 @@ mod tests {
     use std::time::{Duration, Instant};
 
     use super::{EDGE_GIVE, PAN_PAGE, Path, give, is_media, page_turn, pan_step};
-    use gpui_kit::TouchPhase;
-    use gpui_kit::TouchPhase::{Cancelled, Ended, Moved, Started};
+    use gpui::TouchPhase;
+    use gpui::TouchPhase::{Cancelled, Ended, Moved, Started};
 
     /// The page turn for `(dx, dy, phase)` events `gap` apart.
     fn run(events: &[(f32, f32, TouchPhase)], gap: Duration) -> Option<isize> {

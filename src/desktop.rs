@@ -4,7 +4,7 @@
 
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use gpui_kit::*;
+use gpui::*;
 
 use crate::ui::BeeperApp;
 
@@ -97,7 +97,7 @@ pub(crate) fn show(cx: &mut App) {
     }
     let Some(Main { app, bounds }) = cx.try_global::<Main>() else { return };
     let (app, bounds) = (app.clone(), *bounds);
-    let open = gpui_kit::open_window(crate::window_options(bounds), cx, |_, _| app);
+    let open = crate::open_window(crate::window_options(bounds), cx, |_, _| app);
     cx.spawn(async move |cx| match open.await {
         Ok((window, _)) => cx.update(|cx| {
             watch(window, cx);

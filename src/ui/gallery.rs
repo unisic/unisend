@@ -318,7 +318,7 @@ impl Attach {
         h_flex()
             .id(self.id())
             .h(px(SHEET_ROW_H))
-            .when(!gpui_kit::is_mobile(), |el| el.hover(|el| el.bg(p.raised)))
+            .when(!base::is_mobile(), |el| el.hover(|el| el.bg(p.raised)))
             .active(|el| el.bg(p.raised))
             .px(px(GUTTER + 4.))
             .gap(px(GAP))
@@ -822,8 +822,8 @@ impl BeeperApp {
             .justify_center()
             .rounded_full()
             .border_2()
-            .border_color(gpui_kit::white())
-            .bg(gpui_kit::black().opacity(0.2))
+            .border_color(gpui::white())
+            .bg(gpui::black().opacity(0.2))
             .text_size(fs(13.))
             .font_weight(FontWeight::SEMIBOLD)
             .font_features(tabular())
@@ -854,7 +854,7 @@ impl BeeperApp {
                         .child(Icon::new(if video { IconName::Video } else { IconName::Image }).size_5()),
                 ),
             })
-            .when(pick > 0., |el| el.child(div().absolute().inset_0().bg(gpui_kit::black().opacity(0.25 * pick))))
+            .when(pick > 0., |el| el.child(div().absolute().inset_0().bg(gpui::black().opacity(0.25 * pick))))
             .when(video, |el| {
                 el.child(
                     div()
@@ -863,8 +863,8 @@ impl BeeperApp {
                         .bottom(px(6.))
                         .px_1p5()
                         .rounded_full()
-                        .bg(gpui_kit::black().opacity(0.55))
-                        .text_color(gpui_kit::white())
+                        .bg(gpui::black().opacity(0.55))
+                        .text_color(gpui::white())
                         .text_size(fs(11.))
                         .font_features(tabular())
                         .child(length(Duration::from_millis(duration))),
@@ -1096,7 +1096,7 @@ mod tests {
     use std::sync::Arc;
     use std::time::{Duration, Instant};
 
-    use gpui_kit::{Image, ImageFormat};
+    use gpui::{Image, ImageFormat};
 
     use super::{Item, MAX_CACHED, MAX_SELECTED, Selection, Thumbs, page_after, parse_page, speed};
 

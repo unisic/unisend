@@ -11,7 +11,7 @@ use std::collections::HashMap;
 use std::sync::OnceLock;
 
 use futures_util::StreamExt as _;
-use gpui_kit::App;
+use gpui::App;
 use tokio::sync::{mpsc, watch};
 use zbus::zvariant::{ObjectPath, OwnedValue, Structure, Value};
 

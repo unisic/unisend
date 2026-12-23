@@ -157,7 +157,7 @@ impl BeeperApp {
             }
         }
         // Signal keeps the phone's panel up for the next one; a desktop's picker closes as Signal Desktop's does.
-        if !gpui_kit::is_mobile() {
+        if !base::is_mobile() {
             self.close_emoji(cx);
         }
         cx.notify();
@@ -242,7 +242,7 @@ impl BeeperApp {
                                 .p(px(6.))
                                 .rounded(px(10.))
                                 .cursor_pointer()
-                                .when(!gpui_kit::is_mobile(), |el| el.hover(|el| el.bg(p.raised)))
+                                .when(!base::is_mobile(), |el| el.hover(|el| el.bg(p.raised)))
                                 .active(|el| el.bg(p.raised))
                                 .children(picture.map(|image| img(image).size_full().object_fit(ObjectFit::Contain)))
                                 .on_click(cx.listener(move |this, _, _, cx| this.send_sticker(pack, s, cx))),

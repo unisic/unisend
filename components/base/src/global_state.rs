@@ -1,6 +1,6 @@
 use std::rc::{Rc, Weak};
 
-use gpui::{App, Entity, Global, OwnedMenu};
+use gpui::{App, Entity, Global, Menu};
 
 use crate::text::TextViewState;
 
@@ -13,7 +13,7 @@ pub struct DeferredPopover(#[allow(dead_code)] Rc<()>);
 
 /// Application-wide state shared by Base behaviors.
 pub struct GlobalState {
-    app_menus: Vec<OwnedMenu>,
+    app_menus: Vec<Menu>,
     deferred_popovers: Vec<Weak<()>>,
     suppress_text_selection: bool,
     pub(crate) text_view_state_stack: Vec<Entity<TextViewState>>,
@@ -105,12 +105,12 @@ impl GlobalState {
     }
 
     /// Returns the application menus.
-    pub fn app_menus(&self) -> &[OwnedMenu] {
+    pub fn app_menus(&self) -> &[Menu] {
         &self.app_menus
     }
 
     /// Replaces the application menus.
-    pub fn set_app_menus(&mut self, menus: Vec<OwnedMenu>) {
+    pub fn set_app_menus(&mut self, menus: Vec<Menu>) {
         self.app_menus = menus;
     }
 

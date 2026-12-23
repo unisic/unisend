@@ -4,7 +4,7 @@
 //!
 //! The list follows every keystroke, so it appears and changes without animation.
 
-use gpui_kit::component::input::{InlineToken, InlineTokenContext, MoveDown, MoveUp};
+use component::input::{InlineToken, InlineTokenContext, MoveDown, MoveUp};
 
 use super::*;
 
@@ -211,7 +211,7 @@ impl BeeperApp {
     pub(super) fn mention_keys(&self, el: Div, cx: &mut Context<Self>) -> Div {
         el.capture_action(cx.listener(|this, _: &MoveUp, _, cx| this.mention_step(-1, cx)))
             .capture_action(cx.listener(|this, _: &MoveDown, _, cx| this.mention_step(1, cx)))
-            .capture_action(cx.listener(|this, _: &gpui_kit::component::input::IndentInline, window, cx| {
+            .capture_action(cx.listener(|this, _: &component::input::IndentInline, window, cx| {
                 if this.mention.open() {
                     cx.stop_propagation();
                     this.pick_mention(this.mention.selected, window, cx);
@@ -257,8 +257,8 @@ impl BeeperApp {
                         .px(px(12.))
                         .gap(px(10.))
                         .cursor_pointer()
-                        .when(row == selected && !gpui_kit::is_mobile(), |el| el.bg(p.raised))
-                        .when(!gpui_kit::is_mobile(), |el| el.hover(|el| el.bg(p.raised)))
+                        .when(row == selected && !base::is_mobile(), |el| el.bg(p.raised))
+                        .when(!base::is_mobile(), |el| el.hover(|el| el.bg(p.raised)))
                         .active(|el| el.bg(p.raised))
                         .child(avatar(&name, self.faces.get(&user), FACE, cx))
                         .child(div().flex_1().min_w_0().truncate().text_size(fs(16.)).text_color(p.text).child(name))

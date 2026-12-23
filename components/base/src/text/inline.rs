@@ -10,7 +10,7 @@ use std::{
 
 use gpui::{
     App, BorderStyle, Bounds, ClickEvent, CursorStyle, Edges, Element, ElementId, GlobalElementId,
-    Half, HighlightStyle, Hitbox, HitboxBehavior, InspectorElementId, IntoElement, LayoutId,
+    Half, HighlightStyle, Hitbox, HitboxBehavior, InspectorElementId, LayoutId,
     MouseButton, MouseClickEvent, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point,
     SharedString, StyledText, TextLayout, TextRun, TextStyle, Window, point, px, quad, size,
 };
@@ -1135,7 +1135,7 @@ mod line_bounds_tests {
         test_draw::in_prepaint,
         test_fonts::{BODY, WideMonoTextSystem},
     };
-    use gpui::{AvailableSpace, TestApp, size};
+    use gpui::{AvailableSpace, TestAppContext, size};
 
     /// The character walk this replaced, kept as the oracle: one box per
     /// character from `position_for_index`, unioned per row.
@@ -1186,7 +1186,7 @@ mod line_bounds_tests {
 
     #[test]
     fn row_walk_matches_the_character_walk() {
-        let mut app = TestApp::with_text_system(Arc::new(WideMonoTextSystem));
+        let mut app = TestAppContext::builder().with_text_system(Arc::new(WideMonoTextSystem)).build();
         in_prepaint(&mut app, |window, cx| {
             let style = TextStyle {
                 font_family: BODY.into(),
@@ -1273,7 +1273,7 @@ mod line_bounds_tests {
 /// run comes out visibly short.
 #[cfg(test)]
 pub(super) mod test_draw {
-    use gpui::{App, Context, IntoElement, Render, Styled as _, TestApp, Window, canvas, px};
+    use gpui::{App, Context, IntoElement, Render, Styled as _, TestAppContext, Window, canvas, px};
     use std::{cell::RefCell, rc::Rc};
 
     struct Probe {
@@ -1303,7 +1303,7 @@ pub(super) mod test_draw {
     /// that builds a real element cannot call the measurement helpers straight
     /// from `TestAppWindow::update`.
     pub(crate) fn in_prepaint<R: 'static>(
-        app: &mut TestApp,
+        app: &mut TestAppContext,
         f: impl FnOnce(&mut Window, &mut App) -> R + 'static,
     ) -> R {
         let slot: Rc<RefCell<Option<R>>> = Rc::new(RefCell::new(None));

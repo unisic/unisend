@@ -1,6 +1,6 @@
 //! The form that starts a poll: a question, 2 to 20 options (fewer where the network takes fewer), one answer or several.
 
-use gpui_kit::component::switch::Switch;
+use component::switch::Switch;
 
 use super::*;
 use crate::backend::NewPoll;

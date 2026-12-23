@@ -29,12 +29,12 @@ pub mod weblogin;
 
 use std::path::PathBuf;
 
-use gpui_kit::component::Theme;
-use gpui_kit::*;
+use component::Theme;
+use gpui::*;
 use crate::i18n::t;
 
 // Icons beyond the 101 the component library embeds; each costs its SVG, about 400 bytes.
-gpui_kit::assets::icon_assets!(
+assets::icon_assets!(
     ExtraIcons,
     [
         Archive,
@@ -148,19 +148,19 @@ impl AssetSource for Assets {
         }
         match ExtraIcons.load(path)? {
             Some(bytes) => Ok(Some(bytes)),
-            None => gpui_kit::assets::Assets.load(path),
+            None => assets::Assets.load(path),
         }
     }
 
     fn list(&self, path: &str) -> Result<Vec<SharedString>> {
-        let mut paths = gpui_kit::assets::Assets.list(path)?;
+        let mut paths = assets::Assets.list(path)?;
         paths.extend(ExtraIcons.list(path)?);
         Ok(paths)
     }
 }
 
 fn open(cx: &mut App, dir: PathBuf, window_bounds: Option<WindowBounds>) {
-    gpui_kit::init(cx);
+    component::init(cx);
     ui::motion::follow_system(cx);
     let mut settings = Settings::load(&dir);
     let system_reduce_motion = cx.reduce_motion();
@@ -196,7 +196,7 @@ fn open(cx: &mut App, dir: PathBuf, window_bounds: Option<WindowBounds>) {
     let accounts = ui::accounts::Accounts::new(backends, settings.account, &dir);
     #[cfg(not(target_os = "android"))]
     desktop::keep_running(settings.stay_connected);
-    let open = gpui_kit::open_window(window_options(window_bounds), cx, move |window, cx| cx.new(|cx| ui::BeeperApp::new(accounts, dir, settings, system_reduce_motion, window, cx)));
+    let open = crate::open_window(window_options(window_bounds), cx, move |window, cx| cx.new(|cx| ui::BeeperApp::new(accounts, dir, settings, system_reduce_motion, window, cx)));
     cx.spawn(async move |cx| {
         let (window, app) = open.await.expect("open main window");
         #[cfg(not(target_os = "android"))]
@@ -219,6 +219,22 @@ pub(crate) const APP_ID: &str = if backend::update::DEV { "dev.gpui.beeper.dev" 
 /// The folder under the platform's data and cache directories; Android's app id keeps them apart.
 #[cfg(not(target_os = "android"))]
 pub(crate) const DATA_NAME: &str = if backend::update::DEV { "beeper-gpui-dev" } else { "beeper-gpui" };
+
+/// Opens a window whose root is the components' `Root` around `build`'s view; the task gives
+/// both once the platform has made the window.
+fn open_window<V: Render>(options: WindowOptions, cx: &mut App, build: impl FnOnce(&mut Window, &mut App) -> Entity<V> + 'static) -> Task<Result<(AnyWindowHandle, Entity<V>)>> {
+    let built = std::rc::Rc::new(std::cell::Cell::new(None));
+    let slot = built.clone();
+    let window = cx.open_window(options, move |window, cx| {
+        let view = build(window, cx);
+        slot.set(Some(view.clone()));
+        cx.new(|cx| base::Root::new(view, window, cx))
+    });
+    cx.spawn(async move |_| {
+        let window = window.await?;
+        Ok((window.into(), built.take().expect("open_window ran its build closure")))
+    })
+}
 
 fn window_options(window_bounds: Option<WindowBounds>) -> WindowOptions {
     WindowOptions {
@@ -274,7 +290,7 @@ pub(crate) fn set_platform_language(choice: i18n::LanguageChoice) {
 
 /// Follows the chosen or the system's light or dark mode and puts the app's colors over the library's.
 pub(crate) fn sync_theme(window: Option<&mut Window>, cx: &mut App) {
-    use gpui_kit::component::ThemeMode;
+    use component::ThemeMode;
     match cx.try_global::<ThemeChoice>().copied().unwrap_or_default() {
         ThemeChoice::Dark => Theme::change(ThemeMode::Dark, window, cx),
         ThemeChoice::Light => Theme::change(ThemeMode::Light, window, cx),
@@ -715,7 +731,7 @@ pub(crate) fn apply_palette(cx: &mut App) {
         (k.danger, k.danger_hover, k.danger_active) = (p.negative, p.negative, p.negative);
         (k.switch, k.switch_thumb, k.selection) = (p.faint.opacity(0.5), p.ground, p.text.opacity(0.28));
         // Desktop only: a thumb with no track, one and two steps above the ground.
-        if !gpui_kit::is_mobile() {
+        if !base::is_mobile() {
             (k.scrollbar, k.scrollbar_thumb, k.scrollbar_thumb_hover) = (p.ground.opacity(0.), p.raised, p.faint);
         }
     });
@@ -770,7 +786,7 @@ pub fn run_desktop() {
         .expect("no data directory");
     private_dir(&dir).expect("create data directory");
     let Some(claim) = instance::claim(&dir) else { return };
-    let app = gpui_kit::application().with_assets(Assets);
+    let app = gpui_platform::application().with_assets(Assets);
     // macOS: a click on the Dock icon while the window is closed.
     app.on_reopen(desktop::show);
     app.run(move |cx| {
@@ -841,16 +857,16 @@ pub(crate) fn show_keyboard(kind: Keyboard) {
 }
 
 /// System clipboard text; on Android through the patched gpui-mobile (vendor/gpui-mobile/PATCHES.md).
-pub(crate) fn paste(cx: &gpui_kit::App) -> Option<String> {
-    cx.read_from_clipboard().and_then(|c| c.text())
+pub(crate) fn paste(cx: &gpui::App) -> Option<String> {
+    cx.read_clipboard(gpui::ClipboardKind::Standard).and_then(|c| c.text())
 }
 
-pub(crate) fn copy(cx: &mut gpui_kit::App, text: String) {
-    cx.write_to_clipboard(ClipboardItem::new_string(text));
+pub(crate) fn copy(cx: &mut gpui::App, text: String) {
+    cx.write_clipboard(gpui::ClipboardKind::Standard, ClipboardItem::new_string(text));
 }
 
 /// Hands a downloaded file to whatever the system opens it with.
-pub(crate) fn open_file(cx: &mut gpui_kit::App, path: &std::path::Path, mime: Option<&str>) {
+pub(crate) fn open_file(cx: &mut gpui::App, path: &std::path::Path, mime: Option<&str>) {
     #[cfg(not(target_os = "android"))]
     {
         let _ = mime;
@@ -941,7 +957,7 @@ fn free_name(folder: &std::path::Path, name: &str) -> PathBuf {
 /// Opens a web address in the browser, a `mailto:` one in the mail app and a `tel:` one in the
 /// dialer, without calling. Addresses come out of other people's messages, so no other scheme goes
 /// any further.
-pub(crate) fn open_link(cx: &mut gpui_kit::App, url: &str) {
+pub(crate) fn open_link(cx: &mut gpui::App, url: &str) {
     if !["https://", "http://", "mailto:", "tel:"].iter().any(|scheme| url.starts_with(scheme)) {
         return log::warn!("not a web, mail or phone address, not opened");
     }
@@ -961,7 +977,7 @@ pub(crate) fn open_link(cx: &mut gpui_kit::App, url: &str) {
 
 /// Opens a place: on Android in the user's maps app, elsewhere in the browser. Built from parsed
 /// coordinates only.
-pub(crate) fn open_place(cx: &mut gpui_kit::App, place: &crate::backend::Place) {
+pub(crate) fn open_place(cx: &mut gpui::App, place: &crate::backend::Place) {
     #[cfg(target_os = "android")]
     if android_files::browse(&place.geo_url()).map_err(|e| log::warn!("open place: {e}")).unwrap_or(false) {
         return;
@@ -970,7 +986,7 @@ pub(crate) fn open_place(cx: &mut gpui_kit::App, place: &crate::backend::Place) 
 }
 
 /// Lets the user choose a file to send. `None` when canceled or unreadable.
-pub(crate) fn pick_file(cx: &mut gpui_kit::App) -> gpui_kit::Task<Option<PathBuf>> {
+pub(crate) fn pick_file(cx: &mut gpui::App) -> gpui::Task<Option<PathBuf>> {
     #[cfg(not(target_os = "android"))]
     {
         let options = PathPromptOptions { files: true, ..Default::default() };
@@ -1194,7 +1210,7 @@ pub(crate) fn clear_notification(chat: &str) {
 /// Linux shows the page in its own browser process (`weblogin`). Windows and macOS have no
 /// embedded browser: they open the page in the system's, and the user pastes the cookies; so they
 /// return nothing, as Linux does when its browser cannot open.
-pub(crate) fn web_login(cx: &mut gpui_kit::App, wanted: &bridges::Cookies) -> gpui_kit::Task<Option<String>> {
+pub(crate) fn web_login(cx: &mut gpui::App, wanted: &bridges::Cookies) -> gpui::Task<Option<String>> {
     #[cfg(target_os = "linux")]
     {
         let (request, url) = (weblogin::request(wanted), wanted.url.clone());
@@ -1212,7 +1228,7 @@ pub(crate) fn web_login(cx: &mut gpui_kit::App, wanted: &bridges::Cookies) -> gp
     #[cfg(not(any(target_os = "android", target_os = "linux")))]
     {
         cx.open_url(&wanted.url);
-        gpui_kit::Task::ready(None)
+        gpui::Task::ready(None)
     }
     #[cfg(target_os = "android")]
     {
@@ -1247,7 +1263,7 @@ pub(crate) fn web_login(cx: &mut gpui_kit::App, wanted: &bridges::Cookies) -> gp
 /// back the address the page sent it to (it starts with `back`) or none when the user closed it.
 /// Elsewhere the system browser opens it and its answer reaches the backend's listener: there is
 /// nothing to wait for here.
-pub(crate) fn sign_in_page(cx: &mut gpui_kit::App, url: &str, back: &str) -> Option<gpui_kit::Task<Option<String>>> {
+pub(crate) fn sign_in_page(cx: &mut gpui::App, url: &str, back: &str) -> Option<gpui::Task<Option<String>>> {
     #[cfg(not(target_os = "android"))]
     {
         let _ = back;
@@ -1646,7 +1662,7 @@ mod live_insets {
     use std::ffi::c_void;
     use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
 
-    use gpui_kit::{App, Window};
+    use gpui::{App, Window};
     use tokio::sync::Notify;
 
     /// Physical px; negative until Java has reported.
@@ -1735,7 +1751,7 @@ mod from_java {
 #[cfg(test)]
 mod tests {
     use super::Assets;
-    use gpui_kit::AssetSource as _;
+    use gpui::AssetSource as _;
 
     #[test]
     fn a_taken_name_in_the_downloads_folder_gets_a_number() {

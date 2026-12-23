@@ -257,7 +257,7 @@ mod interaction {
             ];
             for (ix, payload) in payloads.iter().enumerate() {
                 cx.update(|window, cx| {
-                    cx.write_to_clipboard(payload.clone());
+                    cx.write_clipboard(gpui::ClipboardKind::Standard, payload.clone());
                     window.dispatch_action(Box::new(crate::input::Paste), cx);
                 });
                 draw(&mut cx);
@@ -339,7 +339,7 @@ mod interaction {
             }
             click(&mut cx, "Copy");
             assert_eq!(
-                cx.update(|_, cx| cx.read_from_clipboard().and_then(|item| item.text())),
+                cx.update(|_, cx| cx.read_clipboard(gpui::ClipboardKind::Standard).and_then(|item| item.text())),
                 Some("quick".into())
             );
             assert!(cx.update(|window, _| find(window, &[], &"Copy".into()).is_none()));
@@ -416,7 +416,7 @@ mod interaction {
             window.dispatch_action(Box::new(crate::input::Copy), cx);
         });
         assert_eq!(
-            cx.update(|_, cx| cx.read_from_clipboard().and_then(|item| item.text())),
+            cx.update(|_, cx| cx.read_clipboard(gpui::ClipboardKind::Standard).and_then(|item| item.text())),
             Some("One\nTwo\nThree\nFour\nFive\nSix\nSeven\nEight".into())
         );
     }
@@ -493,7 +493,7 @@ mod interaction {
             "Retained value"
         );
         assert_eq!(
-            cx.update(|_, cx| cx.read_from_clipboard().and_then(|item| item.text())),
+            cx.update(|_, cx| cx.read_clipboard(gpui::ClipboardKind::Standard).and_then(|item| item.text())),
             Some("Retained value".into())
         );
         click(&mut cx, "action");

@@ -6,7 +6,7 @@ use super::*;
 use crate::backend::group::Change;
 use crate::backend::rooms::{Ask, Target};
 use crate::backend::Member;
-use gpui_kit::component::input::InlineToken;
+use component::input::InlineToken;
 use crate::i18n::t;
 
 /// People listed on the adding page at once; typing narrows the rest down.

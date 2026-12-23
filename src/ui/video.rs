@@ -4,7 +4,7 @@
 
 use std::path::Path;
 
-use gpui_kit::{AnyView, App, WeakEntity};
+use gpui::{AnyView, App, WeakEntity};
 
 use crate::backend::{Media, MediaKind};
 

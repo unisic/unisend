@@ -86,7 +86,7 @@ impl BeeperApp {
                 .aria_label(t!("Profile"))
                 .cursor_pointer()
                 .when(selected, |el| el.bg(p.lifted))
-                .when(!gpui_kit::is_mobile(), |el| el.hover(|el| el.bg(p.raised)))
+                .when(!base::is_mobile(), |el| el.hover(|el| el.bg(p.raised)))
                 .active(|el| el.bg(p.raised))
                 .child(avatar(&name, Some(&self.profile.picture), FACE, cx))
                 .child(
@@ -180,7 +180,7 @@ impl BeeperApp {
                 .gap(px(GAP))
                 .child(div().w_full().text_size(fs(12.)).text_color(p.faint).child(t!("Your QR code")))
                 // The code stays dark on light in either theme: scanners expect it.
-                .child(div().p(px(8.)).rounded(px(12.)).bg(gpui_kit::white()).child(img(code).size(px(QR)).aria_label(t!("QR code of your Matrix ID"))))
+                .child(div().p(px(8.)).rounded(px(12.)).bg(gpui::white()).child(img(code).size(px(QR)).aria_label(t!("QR code of your Matrix ID"))))
                 .child(div().max_w_full().text_size(fs(14.)).line_height(fs(20.)).text_color(p.muted).text_center().child(self.user.as_ref().map(ToString::to_string).unwrap_or_default()))
                 .child(
                     h_flex()

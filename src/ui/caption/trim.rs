@@ -381,7 +381,7 @@ impl BeeperApp {
         let tr = self.preview.trimmer.as_ref()?;
         let p = Palette::of(cx);
         let (top, bottom) = crate::insets();
-        let (white, black) = (gpui_kit::white(), gpui_kit::black());
+        let (white, black) = (gpui::white(), gpui::black());
         let still = self.preview.entries.iter().find(|e| e.id == tr.entry).and_then(|e| e.big.clone().or_else(|| e.strip.clone()));
 
         let bar = h_flex()

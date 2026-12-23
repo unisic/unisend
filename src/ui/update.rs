@@ -1,7 +1,7 @@
 //! Updates outside an app store: the Settings section, the notice that one is ready, and the
 //! steps from a tap on Update to Android's installer. Nothing installs without that tap.
 
-use gpui_kit::component::switch::Switch;
+use component::switch::Switch;
 
 use super::panels::{card, footnote, row};
 use super::*;

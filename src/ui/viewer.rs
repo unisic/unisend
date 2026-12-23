@@ -816,7 +816,7 @@ impl BeeperApp {
                     let done = copying.await;
                     let _ = this.update(cx, |this, cx| match done {
                         Ok(png) => {
-                            cx.write_to_clipboard(ClipboardItem::new_image(&Image::from_bytes(ImageFormat::PNG, png)));
+                            cx.write_clipboard(gpui::ClipboardKind::Standard, ClipboardItem::new_image(&Image::from_bytes(ImageFormat::PNG, png)));
                             this.note(t!("Image copied"), true, cx);
                         }
                         Err(e) => {
@@ -1219,8 +1219,8 @@ impl BeeperApp {
         let file = m.is_some() && !once;
         let forwards = !once && m.is_some_and(forward::forwardable);
 
-        let shade = gpui_kit::white().opacity(0.12);
-        let scrim = gpui_kit::black().opacity(0.55);
+        let shade = gpui::white().opacity(0.12);
+        let scrim = gpui::black().opacity(0.55);
         let working = self.zoom.working.is_some();
         let action = |id: &'static str, icon: IconName, label: &'static str, busy: bool| {
             v_flex()
@@ -1233,7 +1233,7 @@ impl BeeperApp {
                 .rounded(px(12.))
                 .cursor_pointer()
                 .opacity(if busy { 0.5 } else { 1. })
-                .when(!gpui_kit::is_mobile(), |el| el.hover(|s| s.bg(shade)))
+                .when(!base::is_mobile(), |el| el.hover(|s| s.bg(shade)))
                 .active(|s| s.bg(shade))
                 .child(Icon::new(icon).size_6())
                 .child(div().text_size(fs(12.)).child(label))
@@ -1259,7 +1259,7 @@ impl BeeperApp {
                     .justify_center()
                     .rounded_full()
                     .cursor_pointer()
-                    .when(!gpui_kit::is_mobile(), |el| el.hover(|s| s.bg(shade)))
+                    .when(!base::is_mobile(), |el| el.hover(|s| s.bg(shade)))
                     .active(|s| s.bg(shade))
                     .child(Icon::new(IconName::ArrowLeft).size_6())
                     .when(interactive, |el| {
@@ -1274,7 +1274,7 @@ impl BeeperApp {
                     .flex_1()
                     .min_w_0()
                     .children(who.map(|who| div().truncate().text_size(fs(16.)).font_weight(FontWeight::SEMIBOLD).child(who)))
-                    .children(when.map(|when| div().truncate().text_size(fs(13.)).text_color(gpui_kit::white().opacity(0.7)).child(when))),
+                    .children(when.map(|when| div().truncate().text_size(fs(13.)).text_color(gpui::white().opacity(0.7)).child(when))),
             );
         let actions = h_flex()
             .justify_around()
@@ -1372,9 +1372,9 @@ impl BeeperApp {
                 .absolute()
                 .inset_0()
                 .overflow_hidden()
-                .text_color(gpui_kit::white())
+                .text_color(gpui::white())
                 .opacity(opacity)
-                .child(div().absolute().inset_0().bg(gpui_kit::black()).opacity(backdrop))
+                .child(div().absolute().inset_0().bg(gpui::black()).opacity(backdrop))
                 // Until the picture is gone, through every way out: a tap meant for it must not
                 // reach the chat, whose back arrow sits under the close arrow.
                 .occlude()

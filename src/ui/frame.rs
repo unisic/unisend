@@ -23,7 +23,7 @@ fn content_insets(room: Edges<Pixels>, tiling: Tiling) -> Edges<Pixels> {
 /// `None` without client decorations.
 fn insets(window: &Window) -> Option<Edges<Pixels>> {
     let Decorations::Client { tiling } = window.window_decorations() else { return None };
-    Some(content_insets(gpui_kit::component::window_paddings(window), tiling))
+    Some(content_insets(component::window_paddings(window), tiling))
 }
 
 /// Where the app's area starts in the window: pointer positions are in the window's coordinates.
@@ -181,7 +181,7 @@ fn control(kind: Control, cx: &App) -> impl IntoElement {
 #[cfg(test)]
 mod tests {
     use super::content_insets;
-    use gpui_kit::{Edges, Tiling, px};
+    use gpui::{Edges, Tiling, px};
 
     #[test]
     fn the_app_starts_inside_the_shadow_and_the_hairline_of_each_free_side() {

@@ -62,7 +62,7 @@ impl BeeperApp {
                 .gap(px(8.))
                 .bg(p.surface)
                 .cursor_pointer()
-                .when(!gpui_kit::is_mobile(), |el| el.hover(|el| el.bg(p.raised)))
+                .when(!base::is_mobile(), |el| el.hover(|el| el.bg(p.raised)))
                 .active(|el| el.bg(p.raised))
                 .on_click(cx.listener(|this, _, _, cx| this.pin_tap(cx)))
                 .child(Icon::new(IconName::Pin).size_4().flex_none().text_color(p.faint))

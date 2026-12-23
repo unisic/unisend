@@ -2,7 +2,7 @@
 //! already has: it works only from the app bundle, and offers buttons but no reply box, picture or
 //! sound.
 
-use gpui_kit::{App, SystemNotification, SystemNotificationAction};
+use gpui::{App, SystemNotification, SystemNotificationAction};
 
 use super::{Entry, Event, Target, ToUi, act, event, to_ui};
 use crate::i18n::t;

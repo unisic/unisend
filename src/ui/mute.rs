@@ -5,7 +5,7 @@
 
 use super::*;
 use super::disappear::plain_row;
-use gpui_kit::component::switch::Switch;
+use component::switch::Switch;
 use matrix_sdk::notification_settings::RoomNotificationMode;
 use std::collections::BTreeMap;
 

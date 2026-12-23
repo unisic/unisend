@@ -3368,8 +3368,8 @@ mod tests {
 
     #[test]
     fn custom_inline_inherits_marks_and_resolves_link_references() {
-        use gpui::{Empty, TestApp};
-        let mut app = TestApp::new();
+        use gpui::{Empty, TestAppContext};
+        let mut app = TestAppContext::single();
         let mut window = app.open_window(|_, _| Empty);
         window.update(|_, _, cx| {
             cx.set_global(crate::Theme::default());
@@ -3410,8 +3410,8 @@ mod tests {
     fn table_column_uses_prepared_inline_metrics_after_resource_update() {
         use crate::text::InlineElement;
         use crate::text::inline::test_draw::in_prepaint;
-        use gpui::{Image, ImageFormat, TestApp};
-        let mut app = TestApp::new();
+        use gpui::{Image, ImageFormat, TestAppContext};
+        let mut app = TestAppContext::single();
         let width = Arc::new(std::sync::atomic::AtomicUsize::new(400));
         let render_width = width.clone();
         let mut node_cx = NodeContext::default();
@@ -3461,7 +3461,7 @@ mod tests {
     #[test]
     fn table_column_of_inline_code_cells_fits_the_mono_width() {
         use crate::text::inline::test_fonts::{MONO, WideMonoTextSystem};
-        use gpui::{Empty, TestApp};
+        use gpui::{Empty, TestAppContext};
 
         let code = "method_name()";
         let mut paragraph = Paragraph::default();
@@ -3479,7 +3479,7 @@ mod tests {
         };
         let node_cx = NodeContext::default();
 
-        let mut app = TestApp::with_text_system(Arc::new(WideMonoTextSystem));
+        let mut app = TestAppContext::builder().with_text_system(Arc::new(WideMonoTextSystem)).build();
         let mut window = app.open_window(|_, _| Empty);
         let (col_w, font_size) = window.update(|_, window, cx| {
             let mut theme = crate::Theme::default();

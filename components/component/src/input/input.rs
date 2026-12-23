@@ -374,7 +374,7 @@ impl Input {
     /// belong in app-owned state beside the input (e.g. `Attachment`s), never
     /// inside it.
     ///
-    /// Known limit: on web `read_from_clipboard()` is `None` (text arrives
+    /// Known limit: on web `read_clipboard(gpui::ClipboardKind::Standard)` is `None` (text arrives
     /// through the platform input handler); image paste there needs
     /// `read_from_clipboard_async` and permission, out of scope here.
     pub fn on_paste(
@@ -617,7 +617,7 @@ impl RenderOnce for Input {
                     )
                     .menu_with_disabled(
                         t!("Input.Paste"),
-                        !(editable && cx.read_from_clipboard().is_some()),
+                        !(editable && cx.read_clipboard(gpui::ClipboardKind::Standard).is_some()),
                         Box::new(gpui_base::input::Paste),
                     )
                     .separator()
@@ -798,7 +798,7 @@ impl RenderOnce for Input {
             .children(overlays.floating)
             .when_some(paste_handler, |this, handler| {
                 this.capture_action(move |_: &gpui_base::input::Paste, window, cx| {
-                    if let Some(clipboard) = cx.read_from_clipboard() {
+                    if let Some(clipboard) = cx.read_clipboard(gpui::ClipboardKind::Standard) {
                         if handler(&clipboard, window, cx) {
                             cx.stop_propagation();
                         }

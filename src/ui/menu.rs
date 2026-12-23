@@ -349,7 +349,7 @@ fn accelerate_decelerate(t: f32) -> f32 {
 
 /// Signal Desktop's `$ease-out-expo`, `cubic-bezier(0.19, 1, 0.22, 1)`.
 fn ease_out_expo(t: f32) -> f32 {
-    gpui_kit::base::Easing::CubicBezier { x1: 0.19, y1: 1., x2: 0.22, y2: 1. }.sample(t)
+    base::Easing::CubicBezier { x1: 0.19, y1: 1., x2: 0.22, y2: 1. }.sample(t)
 }
 
 /// How far along an animation of `ms` that starts `delay` ms in is, `elapsed` ms in.
@@ -707,7 +707,7 @@ impl BeeperApp {
                 .rounded_full()
                 .text_color(p.faint)
                 .cursor_pointer()
-                .when(!gpui_kit::is_mobile(), |el| el.hover(|el| el.text_color(p.text)))
+                .when(!base::is_mobile(), |el| el.hover(|el| el.text_color(p.text)))
                 .child(Icon::new(icon).size_5())
         };
         let (react, reply, more) = (m.id.clone(), m.id.clone(), m.id.clone());
@@ -787,7 +787,7 @@ impl BeeperApp {
     /// a pointer) selects any part of it and the field's own menu copies it.
     fn select_text(&mut self, body: String, window: &mut Window, cx: &mut Context<Self>) {
         let Some(room) = self.open.clone() else { return };
-        let field = cx.new(|cx| gpui_kit::component::input::TextareaState::new(window, cx).auto_grow(1, SELECT_TEXT_ROWS));
+        let field = cx.new(|cx| component::input::TextareaState::new(window, cx).auto_grow(1, SELECT_TEXT_ROWS));
         field.update(cx, |field, cx| field.set_value(body, window, cx));
         // The field cannot be typed in, yet focusing it shows the keyboard (gpui-mobile's FocusGained,
         // in the draw after the focus): hide it again after that draw.
@@ -810,8 +810,8 @@ impl BeeperApp {
             .px(px(GUTTER))
             .pb(px(GAP))
             .gap(px(8.))
-            .child(gpui_kit::component::input::Textarea::new(field).readonly(true).bordered(false).text_size(fs(16.)))
-            .when(gpui_kit::is_mobile(), |el| el.child(div().text_size(fs(13.)).text_color(p.muted).child(t!("Press and hold a word to select it."))));
+            .child(component::input::Textarea::new(field).readonly(true).bordered(false).text_size(fs(16.)))
+            .when(base::is_mobile(), |el| el.child(div().text_size(fs(13.)).text_color(p.muted).child(t!("Press and hold a word to select it."))));
         Some(vec![row])
     }
 
@@ -829,15 +829,15 @@ impl BeeperApp {
                     .role(Role::MenuItem)
                     .aria_label(label)
                     // The first act takes the focus when the keyboard opened the menu.
-                    .when(n == 0 && !gpui_kit::is_mobile(), |el| el.track_focus(&self.keynav.menu))
-                    .when(!gpui_kit::is_mobile(), |el| super::keynav::reachable(el, cx))
+                    .when(n == 0 && !base::is_mobile(), |el| el.track_focus(&self.keynav.menu))
+                    .when(!base::is_mobile(), |el| super::keynav::reachable(el, cx))
                     .h(px(h))
                     .px(px(GUTTER))
                     .gap(px(GUTTER))
                     .text_size(fs(16.))
                     .text_color(ink)
                     .cursor_pointer()
-                    .when(!gpui_kit::is_mobile(), |el| el.hover(|el| el.bg(p.text.opacity(0.1))))
+                    .when(!base::is_mobile(), |el| el.hover(|el| el.bg(p.text.opacity(0.1))))
                     .active(|el| el.bg(p.text.opacity(0.1)))
                     .when(picked == Some(n), |el| el.bg(p.text.opacity(0.1)))
                     .child(Icon::new(icon).size_5())
@@ -1118,7 +1118,7 @@ impl BeeperApp {
 #[cfg(test)]
 mod tests {
     use super::{Act, BAR_H, Delivery, Features, Kind, LIST_PAD, MenuKind, Msg, OVERLAY_GAP, Placement, QUICK_REACTIONS, ROW_H, TAP, acts, bar_keys, clip_key, ease_out_expo, more_offered, place, quick, row_at, same_emoji, set_quick, slot_at, taken};
-    use gpui_kit::{Bounds, point, size};
+    use gpui::{Bounds, point, size};
 
     #[test]
     fn every_menu_lists_the_acts_in_one_order() {

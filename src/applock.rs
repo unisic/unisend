@@ -9,9 +9,9 @@ pub(crate) mod pin;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
-use gpui_kit::assets::IconName;
-use gpui_kit::component::{Icon, v_flex};
-use gpui_kit::*;
+use assets::IconName;
+use component::{Icon, v_flex};
+use gpui::*;
 
 use crate::Palette;
 use crate::i18n::{n_, t};

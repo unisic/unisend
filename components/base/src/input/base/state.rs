@@ -2582,7 +2582,10 @@ impl<M: InputModeKind> InputBaseState<M> {
         window: &mut Window,
         _: &mut Context<Self>,
     ) {
+        #[cfg(target_os = "macos")]
         window.show_character_palette();
+        #[cfg(not(target_os = "macos"))]
+        let _ = window;
     }
 
     /// The text of every non-empty selection, in document order.
@@ -2607,7 +2610,7 @@ impl<M: InputModeKind> InputBaseState<M> {
 
         let texts = self.selected_texts();
 
-        cx.write_to_clipboard(ClipboardItem::new_string(texts.join("\n")));
+        cx.write_clipboard(gpui::ClipboardKind::Standard, ClipboardItem::new_string(texts.join("\n")));
     }
 
     pub(super) fn cut(&mut self, _: &Cut, window: &mut Window, cx: &mut Context<Self>) {
@@ -2617,7 +2620,7 @@ impl<M: InputModeKind> InputBaseState<M> {
 
         let texts = self.selected_texts();
 
-        cx.write_to_clipboard(ClipboardItem::new_string(texts.join("\n")));
+        cx.write_clipboard(gpui::ClipboardKind::Standard, ClipboardItem::new_string(texts.join("\n")));
 
         self.undo_manager.set_pending_intent(EditIntent::Atomic);
         self.replace_text_in_range_silent(None, "", window, cx);
@@ -2627,7 +2630,7 @@ impl<M: InputModeKind> InputBaseState<M> {
         if !self.is_editable() {
             return;
         }
-        let Some(clipboard) = cx.read_from_clipboard() else {
+        let Some(clipboard) = cx.read_clipboard(gpui::ClipboardKind::Standard) else {
             return;
         };
         let mut new_text = clipboard.text().unwrap_or_default();
@@ -5827,7 +5830,7 @@ mod tests {
         let input = input_view.input;
 
         cx.update(|window, cx| {
-            cx.write_to_clipboard(ClipboardItem::new_string("P".to_string()));
+            cx.write_clipboard(gpui::ClipboardKind::Standard, ClipboardItem::new_string("P".to_string()));
             input.update(cx, |state, cx| {
                 state.replace_text_in_range(None, "a", window, cx);
                 state.paste(&Paste, window, cx);
@@ -6115,11 +6118,11 @@ mod tests {
                 state.set_value("hunter2", window, cx);
                 state.set_masked(true, window, cx);
                 state.select_all(window, cx);
-                cx.write_to_clipboard(ClipboardItem::new_string("sentinel".into()));
+                cx.write_clipboard(gpui::ClipboardKind::Standard, ClipboardItem::new_string("sentinel".into()));
 
                 state.copy(&Copy, window, cx);
                 assert_eq!(
-                    cx.read_from_clipboard().and_then(|item| item.text()),
+                    cx.read_clipboard(gpui::ClipboardKind::Standard).and_then(|item| item.text()),
                     Some("sentinel".to_string())
                 );
 
@@ -6127,7 +6130,7 @@ mod tests {
                 state.cut(&Cut, window, cx);
                 assert_eq!(state.value(), "hunter2");
                 assert_eq!(
-                    cx.read_from_clipboard().and_then(|item| item.text()),
+                    cx.read_clipboard(gpui::ClipboardKind::Standard).and_then(|item| item.text()),
                     Some("sentinel".to_string())
                 );
 
@@ -6135,7 +6138,7 @@ mod tests {
                 state.set_masked(false, window, cx);
                 state.copy(&Copy, window, cx);
                 assert_eq!(
-                    cx.read_from_clipboard().and_then(|item| item.text()),
+                    cx.read_clipboard(gpui::ClipboardKind::Standard).and_then(|item| item.text()),
                     Some("hunter2".to_string())
                 );
             });
@@ -6517,7 +6520,7 @@ mod tests {
                 assert_eq!(state.value(), "ab");
             });
 
-            cx.write_to_clipboard(ClipboardItem::new_string("a\r\nb\nc\rd".to_string()));
+            cx.write_clipboard(gpui::ClipboardKind::Standard, ClipboardItem::new_string("a\r\nb\nc\rd".to_string()));
             input.update(cx, |state, cx| {
                 state.set_value("", window, cx);
                 state.paste(&Paste, window, cx);
@@ -9432,7 +9435,7 @@ mod tests {
 
         setup_cursors(&mut cx, &input, "|1\n|2\n|3");
         cx.update(|_, cx| {
-            cx.write_to_clipboard(ClipboardItem::new_string("x\ny\nz".to_string()));
+            cx.write_clipboard(gpui::ClipboardKind::Standard, ClipboardItem::new_string("x\ny\nz".to_string()));
         });
         cx.update(|window, cx| {
             input.update(cx, |state, cx| {

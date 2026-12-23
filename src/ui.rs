@@ -7,8 +7,8 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use chrono::{Datelike as _, Local, TimeZone as _};
-use gpui_kit::assets::IconName;
-use gpui_kit::component::{
+use assets::IconName;
+use component::{
     ActiveTheme as _, Disableable as _, Icon, Sizable as _,
     scroll::ScrollableElement as _,
     button::{Button, ButtonVariants as _},
@@ -18,9 +18,9 @@ use gpui_kit::component::{
     tooltip::Tooltip,
     v_flex,
 };
-use gpui_kit::base::{Presence, PresencePhase, Transition, spring, transition};
-use gpui_kit::prelude::FluentBuilder as _;
-use gpui_kit::*;
+use base::{Presence, PresencePhase, Transition, spring, transition};
+use gpui::prelude::FluentBuilder as _;
+use gpui::*;
 use matrix_sdk::notification_settings::RoomNotificationMode;
 use matrix_sdk::ruma::{OwnedRoomId, OwnedUserId};
 use crate::i18n::{n_, t, tn, tr};
@@ -100,7 +100,7 @@ use crate::bridges::{Flow, Guild, Network, Step};
 use crate::backend::{ChatAction, Cmd, forum, Delivery, Diff, Ev, Kind, Media, MediaKind, Msg, OwnRead, Pending, Quote, QuoteState, RoomSummary};
 
 /// A tablet held upright keeps one pane: beside a list, its conversation would be phone-narrow.
-const NARROW: f32 = if gpui_kit::is_mobile() { 840. } else { 720. };
+const NARROW: f32 = if base::is_mobile() { 840. } else { 720. };
 // Metrics; `docs/design.md` gives the reasons.
 const ROOM_ROW_H: f32 = 72.;
 const AVATAR: f32 = 48.;
@@ -427,7 +427,7 @@ pub struct BeeperApp {
     mute_picking: bool,
     /// The chat's sheet shows a message's text to select from (`menu.rs` `select_text`), with the
     /// subscription that keeps the keyboard down for it.
-    select_text: Option<(Entity<gpui_kit::component::input::TextareaState>, Subscription)>,
+    select_text: Option<(Entity<component::input::TextareaState>, Subscription)>,
     /// Wakes when the soonest timed mute ends.
     mute_timer: Option<Task<()>>,
     /// The sheet came from the open chat's header: what to do inside it, not the list's actions.
@@ -557,7 +557,7 @@ impl BeeperApp {
         let code = cx.new(|cx| InputState::new(window, cx).placeholder("123456"));
         let recovery = cx.new(|cx| InputState::new(window, cx).placeholder(t!("Recovery code")));
         // Enter sends and Shift+Enter breaks the line; the Android keyboard's Enter types a newline, as in Signal.
-        let composer = cx.new(|cx| TextareaState::new(window, cx).auto_grow(1, 6).submit_on_enter(settings.enter_sends || gpui_kit::is_mobile()).placeholder(t!("Message")));
+        let composer = cx.new(|cx| TextareaState::new(window, cx).auto_grow(1, 6).submit_on_enter(settings.enter_sends || base::is_mobile()).placeholder(t!("Message")));
         let search = cx.new(|cx| InputState::new(window, cx).placeholder(t!("Search chats")));
         let emoji_search = cx.new(|cx| InputState::new(window, cx).placeholder(t!("Search emoji")));
         let emoji_pick = emojipick::Picker::new(emoji_search.clone(), &dir);
@@ -601,7 +601,7 @@ impl BeeperApp {
             }));
         }
         subs.push(cx.subscribe_in(&composer, window, |this, _, ev: &InputEvent, window, cx| match ev {
-            InputEvent::PressEnter { shift: false, .. } if this.settings.enter_sends || gpui_kit::is_mobile() => this.send_message(window, cx),
+            InputEvent::PressEnter { shift: false, .. } if this.settings.enter_sends || base::is_mobile() => this.send_message(window, cx),
             // The emoji icon focuses the composer for its caret; the panel, not the keyboard, takes the keyboard's place.
             InputEvent::Focus if this.emoji_open == Some(emojipick::Target::Composer) => {}
             other => keyboard_follows(other, Keyboard::Text, cx),
@@ -639,7 +639,7 @@ impl BeeperApp {
         // Ahead of the focused field, which binds Up to its caret and would never let it reach the app.
         let me = cx.weak_entity();
         subs.push(cx.intercept_keystrokes(move |e, window, cx| {
-            if gpui_kit::is_mobile() {
+            if base::is_mobile() {
                 return;
             }
             let key = &e.keystroke;
@@ -1478,11 +1478,11 @@ impl BeeperApp {
 
     fn send_message(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         // Enter picks from the list on a keyboard; on a phone the list is tapped and Send sends.
-        if self.mention.open() && !gpui_kit::is_mobile() {
+        if self.mention.open() && !base::is_mobile() {
             self.pick_mention(self.mention.selected, window, cx);
             return;
         }
-        if self.emoji_hint.open() && !gpui_kit::is_mobile() {
+        if self.emoji_hint.open() && !base::is_mobile() {
             self.pick_emoji_hint(self.emoji_hint.selected, window, cx);
             return;
         }
@@ -1548,7 +1548,7 @@ impl BeeperApp {
             self.close_share(cx);
         } else if self.viewer.is_some() {
             // Android's back is a gesture and animates; a desktop's Escape is a key and does not.
-            self.dismiss_viewer(gpui_kit::is_mobile(), cx);
+            self.dismiss_viewer(base::is_mobile(), cx);
         } else if self.close_confirm(cx) || self.close_delete(cx) {
         } else if self.preview.open() && !caption::tray() {
             self.close_preview(true, window, cx);
@@ -1791,7 +1791,7 @@ impl BeeperApp {
 
     /// Ctrl+V of a picture or of copied files: they go out as attachments. Text is the field's.
     fn paste_files(&mut self, cx: &mut Context<Self>) -> bool {
-        let Some(item) = cx.read_from_clipboard() else { return false };
+        let Some(item) = cx.read_clipboard(gpui::ClipboardKind::Standard) else { return false };
         let (mut paths, mut images) = (Vec::new(), Vec::new());
         for entry in item.into_entries() {
             match entry {
@@ -1897,8 +1897,8 @@ impl BeeperApp {
                             .bottom_2()
                             .px_1p5()
                             .rounded_full()
-                            .bg(gpui_kit::black().opacity(0.55))
-                            .text_color(gpui_kit::white())
+                            .bg(gpui::black().opacity(0.55))
+                            .text_color(gpui::white())
                             .text_size(fs(11.))
                             .child("GIF"),
                     )
@@ -1912,11 +1912,11 @@ impl BeeperApp {
                                 .items_center()
                                 .justify_center()
                                 .rounded_full()
-                                .bg(gpui_kit::black().opacity(0.55))
-                                .text_color(gpui_kit::white())
+                                .bg(gpui::black().opacity(0.55))
+                                .text_color(gpui::white())
                                 .map(|el| {
                                     if self.fetching.contains(&m.id) {
-                                        el.child(Spinner::new().color(gpui_kit::white()))
+                                        el.child(Spinner::new().color(gpui::white()))
                                     } else {
                                         el.child(Icon::new(IconName::Play).size_5())
                                     }
@@ -1930,8 +1930,8 @@ impl BeeperApp {
                             .bottom_2()
                             .px_1p5()
                             .rounded_full()
-                            .bg(gpui_kit::black().opacity(0.55))
-                            .text_color(gpui_kit::white())
+                            .bg(gpui::black().opacity(0.55))
+                            .text_color(gpui::white())
                             .text_size(fs(11.))
                             .child(length(d))
                     }))
@@ -2372,17 +2372,17 @@ impl BeeperApp {
     /// The destinations: a bar under a phone's screen, a column beside a wide window's.
     /// A desktop window too narrow for the labeled navigation beside a usable conversation.
     fn rail(window: &Window) -> bool {
-        !gpui_kit::is_mobile() && frame::viewport(window).width < px(RAIL_BELOW)
+        !base::is_mobile() && frame::viewport(window).width < px(RAIL_BELOW)
     }
 
     /// The rail beside the one pane of a tablet held upright; 0 on a phone and beside two panes.
     fn upright_rail(window: &Window) -> f32 {
         let w = frame::viewport(window).width;
-        if gpui_kit::is_mobile() && w >= px(MEDIUM) && w < px(NARROW) { TABLET_RAIL_W } else { 0. }
+        if base::is_mobile() && w >= px(MEDIUM) && w < px(NARROW) { TABLET_RAIL_W } else { 0. }
     }
 
     fn nav_w(window: &Window) -> f32 {
-        if gpui_kit::is_mobile() { TABLET_RAIL_W } else if Self::rail(window) { RAIL_W } else { NAV_W }
+        if base::is_mobile() { TABLET_RAIL_W } else if Self::rail(window) { RAIL_W } else { NAV_W }
     }
 
     fn render_nav(&mut self, narrow: bool, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
@@ -2406,18 +2406,18 @@ impl BeeperApp {
                 .map(|el| {
                     if narrow {
                         el.flex_1().h_full().flex_col().justify_center().gap(px(4.)).text_size(fs(12.))
-                    } else if gpui_kit::is_mobile() {
+                    } else if base::is_mobile() {
                         el.h(px(NAV_H)).flex_col().justify_center().gap(px(4.)).text_size(fs(12.)).rounded(px(RADIUS))
                     } else {
                         el.h(px(TAP))
                             .gap(px(GAP))
                             .rounded(px(RADIUS))
                             .map(|el| if rail { el.justify_center() } else { el.px(px(GAP)) })
-                            .when(!gpui_kit::is_mobile(), |el| el.hover(|el| el.bg(p.surface)).active(|el| el.bg(p.raised)))
+                            .when(!base::is_mobile(), |el| el.hover(|el| el.bg(p.surface)).active(|el| el.bg(p.raised)))
                     }
                 })
                 // On a touch screen the open tab's icon sits in a pill, as in Signal; a desktop row stays plain.
-                .map(|el| if narrow || gpui_kit::is_mobile() {
+                .map(|el| if narrow || base::is_mobile() {
                     el.child(div().px(px(16.)).py(px(4.)).rounded_full().when(tab == current, |el| el.bg(p.raised)).child(Icon::new(icon).size_5()))
                 } else {
                     el.child(Icon::new(icon).size_5())
@@ -2428,7 +2428,7 @@ impl BeeperApp {
             h_flex().flex_none().h(px(NAV_H)).bg(p.ground).border_t_1().border_color(p.rule).children(items)
         } else {
             let name = h_flex().h(px(BAR_H)).text_size(fs(16.)).font_weight(FontWeight::SEMIBOLD);
-            let name = if rail || gpui_kit::is_mobile() { name } else { name.px(px(GAP)).child(crate::APP_NAME) };
+            let name = if rail || base::is_mobile() { name } else { name.px(px(GAP)).child(crate::APP_NAME) };
             v_flex()
                 .flex_none()
                 .w(px(Self::nav_w(window)))
@@ -2562,7 +2562,7 @@ impl BeeperApp {
                             .relative()
                             .left(px(sx))
                             .when(backdrop.is_some(), |el| el.bg(p.ground))
-                            .when(!gpui_kit::is_mobile(), |el| el.hover(|el| el.bg(if selected { p.raised } else { p.surface })).active(|el| el.bg(p.raised)))
+                            .when(!base::is_mobile(), |el| el.hover(|el| el.bg(if selected { p.raised } else { p.surface })).active(|el| el.bg(p.raised)))
                             .cursor_pointer()
                             .on_click(cx.listener({
                                 let forum = forum_row.as_ref().map(|(f, _)| f.clone());
@@ -2709,7 +2709,7 @@ impl BeeperApp {
             .id("chat-list")
             .role(Role::List)
             .aria_label(t!("Chats"))
-            .when(!gpui_kit::is_mobile(), |el| {
+            .when(!base::is_mobile(), |el| {
                 el.track_focus(&self.keynav.chats).on_key_down(cx.listener(|this, e: &KeyDownEvent, _, cx| {
                     if this.chat_list_key(&e.keystroke, cx) {
                         cx.stop_propagation();
@@ -2719,14 +2719,14 @@ impl BeeperApp {
             .size_full()
             .when_some(fade.filter(|t| *t < 1.), |el, t| el.opacity(motion::ease_out(t)))
             .child(list)
-            .when(!gpui_kit::is_mobile(), |el| el.vertical_scrollbar(&self.rooms_scroll));
+            .when(!base::is_mobile(), |el| el.vertical_scrollbar(&self.rooms_scroll));
 
         let archive = self.view == View::Archive;
         let has_query = !self.search.read(cx).value().trim().is_empty();
         let state = list_state(self.synced, self.rooms.is_empty(), has_query);
         // How a chat gets there: a long press on a phone, the right button under a mouse.
         let how = |action: &str| {
-            if gpui_kit::is_mobile() { t!("Hold a chat and choose \"{action}\".", action = action) } else { t!("Right-click a chat and choose \"{action}\".", action = action) }
+            if base::is_mobile() { t!("Hold a chat and choose \"{action}\".", action = action) } else { t!("Right-click a chat and choose \"{action}\".", action = action) }
         };
         let (empty, hint) = if has_query {
             (t!("No chat or message matches"), None)
@@ -2761,7 +2761,7 @@ impl BeeperApp {
                 .gap(px(4.))
                 .child(round_button("leave-forum", IconName::ArrowLeft, t!("Back"), cx).on_click(cx.listener(|this, _, _, cx| this.close_forum(cx))))
                 .child(frame::drag(
-                    div().flex_1().min_w_0().when(!gpui_kit::is_mobile(), |el| el.h_full().flex().items_center()).child(screen_title(name).min_w_0().truncate()),
+                    div().flex_1().min_w_0().when(!base::is_mobile(), |el| el.h_full().flex().items_center()).child(screen_title(name).min_w_0().truncate()),
                     window,
                     cx,
                 ))
@@ -2782,7 +2782,7 @@ impl BeeperApp {
             h_flex()
                 .flex_1()
                 .child(frame::drag(
-                    div().flex_1().when(!gpui_kit::is_mobile(), |el| el.h_full().flex().items_center()).child(screen_title(if archive { t!("Archive") } else { t!("Chats") })),
+                    div().flex_1().when(!base::is_mobile(), |el| el.h_full().flex().items_center()).child(screen_title(if archive { t!("Archive") } else { t!("Chats") })),
                     window,
                     cx,
                 ))
@@ -2979,7 +2979,7 @@ impl BeeperApp {
                         shaped.dims = media.dims;
                         Some(div().absolute().top(at).left(at).child(this.render_media(row, &shaped, room, caption_w, RADIUS - pad_x, window, cx)))
                     }).collect();
-                    let count = div().absolute().top(px(8.)).right(px(lift + 8.)).px(px(8.)).py(px(2.)).rounded_full().bg(gpui_kit::black().opacity(0.55)).text_color(gpui_kit::white()).text_size(fs(12.)).child((pile.len() + 1).to_string());
+                    let count = div().absolute().top(px(8.)).right(px(lift + 8.)).px(px(8.)).py(px(2.)).rounded_full().bg(gpui::black().opacity(0.55)).text_color(gpui::white()).text_size(fs(12.)).child((pile.len() + 1).to_string());
                     div().relative().pr(px(lift)).pb(px(lift)).children(under).child(top).child(count).into_any_element()
                 });
                 let first = prev.is_none_or(|p| !joined(p, m));
@@ -3079,7 +3079,7 @@ impl BeeperApp {
                             .when(link.video, |el| {
                                 el.child(
                                     div().absolute().inset_0().flex().items_center().justify_center().child(
-                                        div().size(px(44.)).flex().items_center().justify_center().rounded_full().bg(gpui_kit::black().opacity(0.55)).text_color(gpui_kit::white()).child(Icon::new(IconName::Play).size_5()),
+                                        div().size(px(44.)).flex().items_center().justify_center().rounded_full().bg(gpui::black().opacity(0.55)).text_color(gpui::white()).child(Icon::new(IconName::Play).size_5()),
                                     ),
                                 )
                             })
@@ -3511,7 +3511,7 @@ impl BeeperApp {
                             .role(Role::List)
                             .aria_label(t!("Messages"))
                             .size_full()
-                            .when(!gpui_kit::is_mobile(), |el| {
+                            .when(!base::is_mobile(), |el| {
                                 el.track_focus(&self.keynav.msgs).on_key_down(cx.listener(|this, e: &KeyDownEvent, window, cx| {
                                     if this.msg_list_key(&e.keystroke, window, cx) {
                                         cx.stop_propagation();
@@ -3520,7 +3520,7 @@ impl BeeperApp {
                             })
                             .child(timeline),
                     )
-                    .when(!gpui_kit::is_mobile(), |el| el.vertical_scrollbar(&self.timeline))
+                    .when(!base::is_mobile(), |el| el.vertical_scrollbar(&self.timeline))
                     .child(self.press_tracker(cx))
                     .child(self.bubble_release(cx))
                     .children(self.jump_button(window, cx))
@@ -3661,7 +3661,7 @@ impl BeeperApp {
                                 voice::send_button("send", p)
                                     .child(Icon::new(IconName::ArrowUp).size_5())
                                     .when(over, |el| el.opacity(0.4))
-                                    .when(!gpui_kit::is_mobile(), |el| el.hover(|el| el.bg(p.muted)))
+                                    .when(!base::is_mobile(), |el| el.hover(|el| el.bg(p.muted)))
                                     // The press would hand focus to the root and drop the keyboard; Signal keeps it up.
                                     .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
                                     .on_click(cx.listener(|this, _, window, cx| this.send_message(window, cx)))
@@ -3701,7 +3701,7 @@ impl BeeperApp {
             this.keys.open = false;
             cx.notify();
         };
-        if let Some(at) = self.sheet_at.filter(|_| !gpui_kit::is_mobile()) {
+        if let Some(at) = self.sheet_at.filter(|_| !base::is_mobile()) {
             return self.pointer_sheet(at, key, title, rows, live, window, cx);
         }
         let head = div()
@@ -4624,7 +4624,7 @@ fn round_button(id: impl Into<ElementId>, icon: IconName, label: &'static str, c
         .id(id)
         .role(Role::Button)
         .aria_label(label)
-        .when(!gpui_kit::is_mobile(), |el| el.tooltip(move |window, cx| Tooltip::new(label).build(window, cx)))
+        .when(!base::is_mobile(), |el| el.tooltip(move |window, cx| Tooltip::new(label).build(window, cx)))
         .size(px(TAP))
         .flex()
         .flex_none()
@@ -4632,9 +4632,9 @@ fn round_button(id: impl Into<ElementId>, icon: IconName, label: &'static str, c
         .justify_center()
         .rounded_full()
         .cursor_pointer()
-        .when(!gpui_kit::is_mobile(), |el| el.hover(|el| el.bg(p.surface)))
+        .when(!base::is_mobile(), |el| el.hover(|el| el.bg(p.surface)))
         .active(|el| el.bg(p.raised))
-        .when(!gpui_kit::is_mobile(), |el| keynav::reachable(el, cx))
+        .when(!base::is_mobile(), |el| keynav::reachable(el, cx))
         .child(Icon::new(icon).size_5())
 }
 
@@ -4958,7 +4958,7 @@ fn quote_inset(q: &Quote, heading: Option<(Option<IconName>, SharedString)>, ins
             .when(media.kind == MediaKind::Video, |el| {
                 el.child(
                     div().absolute().inset_0().flex().items_center().justify_center().child(
-                        div().size(px(20.)).flex().items_center().justify_center().rounded_full().bg(gpui_kit::black().opacity(0.5)).text_color(gpui_kit::white()).child(Icon::new(IconName::Play).size_3()),
+                        div().size(px(20.)).flex().items_center().justify_center().rounded_full().bg(gpui::black().opacity(0.5)).text_color(gpui::white()).child(Icon::new(IconName::Play).size_3()),
                     ),
                 )
             })
@@ -5394,7 +5394,7 @@ fn sheet_row_idle(id: &'static str, icon: IconName, label: impl Into<SharedStrin
     h_flex()
         .id(id)
         .h(px(SHEET_ROW_H))
-        .when(!gpui_kit::is_mobile(), |el| el.hover(|el| el.bg(p.raised)))
+        .when(!base::is_mobile(), |el| el.hover(|el| el.bg(p.raised)))
         .active(|el| el.bg(p.raised))
         .px(px(GUTTER + 4.))
         .gap(px(GAP))
@@ -5614,7 +5614,7 @@ impl BeeperApp {
         let free = self.composer_drawn && self.focus.is_focused(window) && self.viewer.is_none() && self.panel.is_none() && !self.confirm_open();
         // AltGr types Polish letters, so only Ctrl and the platform key mark a shortcut.
         let Some(text) = key.key_char.as_deref().filter(|t| !t.is_empty() && !t.chars().any(char::is_control)) else { return false };
-        if gpui_kit::is_mobile() || !free || m.control || m.platform {
+        if base::is_mobile() || !free || m.control || m.platform {
             return false;
         }
         self.composer.update(cx, |c, cx| {
@@ -5639,13 +5639,13 @@ impl BeeperApp {
             // A drag selects only from a message's text; elsewhere a press is a click, a scroll or a swipe.
             .on_mouse_down(MouseButton::Left, |_, _, cx| {
                 if !rich::press_on_text() {
-                    gpui_kit::base::GlobalState::suppress_text_selection(cx);
+                    base::GlobalState::suppress_text_selection(cx);
                 }
             })
             .on_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
                 let m = &event.keystroke.modifiers;
                 // Nothing binds Tab, so without this a keyboard never reaches a button or its focus ring.
-                if event.keystroke.key == "tab" && !gpui_kit::is_mobile() && !(m.control || m.alt || m.platform) {
+                if event.keystroke.key == "tab" && !base::is_mobile() && !(m.control || m.alt || m.platform) {
                     if m.shift { window.focus_prev(cx) } else { window.focus_next(cx) }
                     cx.stop_propagation();
                 } else if this.pad_keystroke(&event.keystroke.key, cx) || (event.keystroke.key == "escape" && this.go_back(window, cx)) || this.viewer_key(&event.keystroke.key, cx) || this.type_into_composer(&event.keystroke, window, cx) {
@@ -5663,7 +5663,7 @@ impl BeeperApp {
             .bg(p.ground)
             .text_color(p.text)
             .child(crate::ime::taps())
-            .when(!gpui_kit::is_mobile(), |el| el.child(rich::end_released_selection()));
+            .when(!base::is_mobile(), |el| el.child(rich::end_released_selection()));
         match self.screen {
             Screen::Starting => root
                 .items_center()
@@ -5675,7 +5675,7 @@ impl BeeperApp {
             Screen::Main => {
                 let narrow = frame::viewport(window).width < px(NARROW);
                 // A wide desktop window keeps them to the column they are about, not its full width.
-                let in_column = !narrow && !gpui_kit::is_mobile();
+                let in_column = !narrow && !base::is_mobile();
                 let mut banners = in_column.then(|| self.render_banners(window, cx).into_any_element());
                 // A new chat and the networks stand in the list's column on a wide window: laid out as narrow.
                 let column = matches!(self.panel, Some(Panel::NewChat | Panel::Networks));
@@ -5799,7 +5799,7 @@ impl BeeperApp {
                                     .text_size(fs(14.))
                                     .text_color(p.faint)
                                     .child(strip)
-                                    .when(!gpui_kit::is_mobile(), |el| el.child(Icon::new(IconName::MessageCircle).size_8()))
+                                    .when(!base::is_mobile(), |el| el.child(Icon::new(IconName::MessageCircle).size_8()))
                                     .child(t!("Choose a chat"))
 
                                     .into_any_element()
@@ -5874,7 +5874,7 @@ mod tests {
 
     // Not `super::*`: GPUI's own `test` attribute would shadow the standard one.
     use super::{long, Duration, MAX_ARRIVALS, SWIPE_REPLY, SWIPE_STRETCH, arrived, emoji_only, list_state, rubber, unrubber, save_pasted, swipe_step, taps, urls, RoomsView, Pending, RoomSummary, replaced, clip_chars, joined_line};
-    use gpui_kit::TouchPhase::{Cancelled, Ended, Moved, Started};
+    use gpui::TouchPhase::{Cancelled, Ended, Moved, Started};
 
     #[test]
     fn parent_names_clip_to_what_the_row_spares() {
@@ -5901,13 +5901,13 @@ mod tests {
     #[test]
     fn pasted_pictures_land_apart_and_plainly_named() {
         let dir = std::env::temp_dir().join(format!("unisend-pasted-{}", std::process::id()));
-        let image = |format| gpui_kit::Image { format, bytes: vec![1, 2, 3], id: 0 };
-        let saved = save_pasted(&dir, vec![image(gpui_kit::ImageFormat::PNG), image(gpui_kit::ImageFormat::JPEG)]);
+        let image = |format| gpui::Image { format, bytes: vec![1, 2, 3], id: 0 };
+        let saved = save_pasted(&dir, vec![image(gpui::ImageFormat::PNG), image(gpui::ImageFormat::JPEG)]);
         let names: Vec<_> = saved.iter().map(|p| p.file_name().unwrap().to_str().unwrap().to_owned()).collect();
         assert_eq!(names, ["image-1.png", "image-2.jpg"]);
         assert!(saved.iter().all(|p| std::fs::read(p).unwrap() == [1, 2, 3]));
         assert_ne!(saved[0].parent(), saved[1].parent());
-        assert_eq!(save_pasted(&dir, vec![image(gpui_kit::ImageFormat::GIF)])[0].file_name().unwrap(), "image.gif");
+        assert_eq!(save_pasted(&dir, vec![image(gpui::ImageFormat::GIF)])[0].file_name().unwrap(), "image.gif");
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -6034,7 +6034,7 @@ mod tests {
         assert!(rubber(10_000.) < SWIPE_REPLY + SWIPE_STRETCH);
         assert!((unrubber(past) - 2. * SWIPE_REPLY).abs() < 0.5);
         let mut swipe = None;
-        swipe_step(&mut swipe, "$m", 0., 0., gpui_kit::TouchPhase::Started, Some(past), std::time::Instant::now());
+        swipe_step(&mut swipe, "$m", 0., 0., gpui::TouchPhase::Started, Some(past), std::time::Instant::now());
         assert!((swipe.unwrap().far - 2. * SWIPE_REPLY).abs() < 0.5, "caught where it is drawn");
     }
 
@@ -6059,7 +6059,7 @@ mod tests {
     }
 
     /// Feeds `(dx, dy, phase)` events 8 ms apart, or `gap` apart, and returns the reply.
-    fn pan(events: &[(f32, f32, gpui_kit::TouchPhase)], gap: Duration) -> Option<String> {
+    fn pan(events: &[(f32, f32, gpui::TouchPhase)], gap: Duration) -> Option<String> {
         let (t0, mut swipe) = (std::time::Instant::now(), None);
         events.iter().zip(1..).find_map(|(&(dx, dy, phase), n)| swipe_step(&mut swipe, "$m", dx, dy, phase, None, t0 + gap * n))
     }

@@ -4,7 +4,7 @@
 //! identified GPUI elements with `.test_support()`, without supplying test-only state.
 use gpui::{
     App, Bounds, Element, ElementId, FocusHandle, GlobalElementId, Hitbox, InspectorElementId,
-    InteractiveElement, IntoElement, LayoutId, Pixels, SharedString, Visibility, Window, px,
+    InteractiveElement, LayoutId, Pixels, SharedString, Visibility, Window, px,
 };
 use std::{
     cell::RefCell,
@@ -262,12 +262,6 @@ impl<E: Element> Observed<E> {
             "test_support requires an existing ElementId"
         );
         Self { inner, focus: None }
-    }
-}
-impl<E: Element<PrepaintState = Option<Hitbox>> + InteractiveElement> IntoElement for Observed<E> {
-    type Element = Self;
-    fn into_element(self) -> Self {
-        self
     }
 }
 impl<E: Element<PrepaintState = Option<Hitbox>> + InteractiveElement> Element for Observed<E> {

@@ -399,7 +399,7 @@ impl BeeperApp {
                 .inset_0()
                 // Leaving, it lets the next tap through to the grid.
                 .when(!leaving, |el| el.occlude())
-                .bg(gpui_kit::black().opacity(SCRIM * veil))
+                .bg(gpui::black().opacity(SCRIM * veil))
                 .child(
                     div()
                         .absolute()
@@ -422,8 +422,8 @@ impl BeeperApp {
                                 .bottom(px(12.))
                                 .px_2()
                                 .rounded_full()
-                                .bg(gpui_kit::black().opacity(0.55))
-                                .text_color(gpui_kit::white())
+                                .bg(gpui::black().opacity(0.55))
+                                .text_color(gpui::white())
                                 .text_size(fs(13.))
                                 .font_features(tabular())
                                 .opacity(veil)

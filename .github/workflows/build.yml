@@ -121,7 +121,7 @@ jobs:
             target
           key: macos-${{ hashFiles('Cargo.lock') }}
           restore-keys: macos-
-      # gpui-kit enables runtime_shaders, so no Metal toolchain is needed at build time.
+      # The workspace enables gpui_platform's runtime_shaders, so no Metal toolchain is needed at build time.
       - run: |
           cargo build --release --locked --bin beeper-gpui --target aarch64-apple-darwin
           cargo build --release --locked --bin beeper-gpui --target x86_64-apple-darwin

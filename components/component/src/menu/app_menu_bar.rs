@@ -8,7 +8,7 @@ use crate::{
 };
 use gpui::{
     App, AppContext as _, ClickEvent, Context, DismissEvent, Entity, FocusHandle, Focusable,
-    InteractiveElement as _, IntoElement, KeyBinding, MouseButton, OwnedMenu, ParentElement,
+    InteractiveElement as _, IntoElement, KeyBinding, MouseButton, Menu, ParentElement,
     Render, Role, SharedString, StatefulInteractiveElement, Styled, Subscription, Window, anchored,
     deferred, div, prelude::FluentBuilder, px,
 };
@@ -46,7 +46,7 @@ impl AppMenuBar {
     /// Reload the menus from the app.
     pub fn reload(&mut self, cx: &mut Context<Self>) {
         let menu_bar = cx.entity();
-        let menus: Vec<OwnedMenu> = GlobalState::global(cx)
+        let menus: Vec<Menu> = GlobalState::global(cx)
             .app_menus()
             .iter()
             .cloned()
@@ -138,7 +138,7 @@ pub(super) struct AppMenu {
     menu_bar: Entity<AppMenuBar>,
     ix: usize,
     name: SharedString,
-    menu: OwnedMenu,
+    menu: Menu,
     popup_menu: Option<Entity<PopupMenu>>,
 
     _subscription: Option<Subscription>,
@@ -147,7 +147,7 @@ pub(super) struct AppMenu {
 impl AppMenu {
     pub(super) fn new(
         ix: usize,
-        menu: &OwnedMenu,
+        menu: &Menu,
         menu_bar: Entity<AppMenuBar>,
         cx: &mut App,
     ) -> Entity<Self> {

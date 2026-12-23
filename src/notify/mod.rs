@@ -9,7 +9,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
-use gpui_kit::{AnyWindowHandle, App, WeakEntity};
+use gpui::{AnyWindowHandle, App, WeakEntity};
 use tokio::sync::mpsc;
 
 use crate::i18n::t;
@@ -91,7 +91,7 @@ enum Event {
 enum ToUi {
     Open,
     #[cfg(target_os = "macos")]
-    Show(gpui_kit::SystemNotification),
+    Show(gpui::SystemNotification),
     #[cfg(target_os = "macos")]
     Dismiss(String),
 }

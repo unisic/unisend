@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use gpui_kit::component::switch::Switch;
+use component::switch::Switch;
 
 use super::*;
 use crate::applock::{Goal, LockMode};
@@ -447,7 +447,7 @@ impl BeeperApp {
             .when(page, |el| el.track_scroll(&self.page_scroll))
             .child(v_flex().w_full().when(!narrow, |el| el.max_w(px(PANEL_W))).px(px(edge)).pt(px(8.)).pb(px(GAP * 2.)).gap(px(GAP * 2.)).child(body));
         let handle = if settings { Some(&self.settings_scroll) } else if page { Some(&self.page_scroll) } else { None };
-        let scrolled = match handle.filter(|_| !gpui_kit::is_mobile()) {
+        let scrolled = match handle.filter(|_| !base::is_mobile()) {
             Some(handle) => div().flex_1().min_h_0().relative().child(scrolled.size_full()).vertical_scrollbar(handle).into_any_element(),
             None => scrolled.into_any_element(),
         };
@@ -476,7 +476,7 @@ impl BeeperApp {
         let p = Palette::of(cx);
         let edge = GUTTER + 6.;
         let end = frame::reserve(window);
-        let mobile = gpui_kit::is_mobile();
+        let mobile = base::is_mobile();
         let list = div()
             .id("settings-list")
             .size_full()
@@ -810,7 +810,7 @@ impl BeeperApp {
             .child(
                 card(cx)
                     // A phone's keyboard Enter always types a newline, as in Signal.
-                    .when(!gpui_kit::is_mobile(), |el| {
+                    .when(!base::is_mobile(), |el| {
                         let hint = if cfg!(target_os = "macos") { t!("Off: Enter adds a line and Command+Enter sends.") } else { t!("Off: Enter adds a line and Ctrl+Enter sends.") };
                         el.child(row(t!("Enter sends"), hint, cx).child(enter))
                     })
@@ -833,7 +833,7 @@ impl BeeperApp {
             )
             .child(self.render_quick_reactions(cx))
             .children(self.render_shared_inbox(cx))
-            .when(!gpui_kit::is_mobile(), |el| {
+            .when(!base::is_mobile(), |el| {
                 let keys = link("keyboard-shortcuts", t!("Keyboard shortcuts"), "".into(), None, Some(IconName::ChevronRight), cx).on_click(cx.listener(|this, _, _, cx| this.toggle_keys(cx)));
                 el.child(card(cx).child(keys))
             })
@@ -863,7 +863,7 @@ impl BeeperApp {
                 .role(Role::Button)
                 .aria_label(SharedString::from(key.clone()))
                 .cursor_pointer()
-                .when(!gpui_kit::is_mobile(), |el| el.hover(|el| el.bg(p.raised)))
+                .when(!base::is_mobile(), |el| el.hover(|el| el.bg(p.raised)))
                 .active(|el| el.bg(p.raised))
                 .on_click(cx.listener(pick(n)))
                 .child(glyph(key))
@@ -878,7 +878,7 @@ impl BeeperApp {
             .aria_label(t!("Double tap"))
             .aria_value(SharedString::from(like.clone()))
             .cursor_pointer()
-            .when(!gpui_kit::is_mobile(), |el| el.hover(|el| el.bg(p.raised)))
+            .when(!base::is_mobile(), |el| el.hover(|el| el.bg(p.raised)))
             .active(|el| el.bg(p.raised))
             .on_click(cx.listener(pick(count)))
             .child(glyph(like));
@@ -1398,7 +1398,7 @@ impl BeeperApp {
                             .p_3()
                             .rounded(px(12.))
                             .bg(cx.theme().secondary)
-                            .when(!gpui_kit::is_mobile(), |el| el.hover(|el| el.bg(cx.theme().secondary_hover)))
+                            .when(!base::is_mobile(), |el| el.hover(|el| el.bg(cx.theme().secondary_hover)))
                             .cursor_pointer()
                             .on_click(cx.listener(move |this, _, _, cx| this.start_flow(bridge.clone(), id.clone(), cx)))
                             .child(div().text_size(fs(16.)).child(flow.name.clone()))
@@ -1594,7 +1594,7 @@ fn account_row(id: impl Into<ElementId>, label: &str, detail: &str, ink: Hsla, c
         .role(Role::Button)
         .aria_label(label.to_owned())
         .cursor_pointer()
-        .when(!gpui_kit::is_mobile(), |el| el.hover(|el| el.bg(p.raised)))
+        .when(!base::is_mobile(), |el| el.hover(|el| el.bg(p.raised)))
         .active(|el| el.bg(p.raised))
         .child(
             v_flex()
@@ -1640,7 +1640,7 @@ pub(super) fn link(id: impl Into<ElementId>, label: &'static str, value: SharedS
         .aria_label(label)
         .when(!value.is_empty(), |el| el.aria_value(value.clone()))
         .cursor_pointer()
-        .when(!gpui_kit::is_mobile(), |el| el.hover(|el| el.bg(p.raised)))
+        .when(!base::is_mobile(), |el| el.hover(|el| el.bg(p.raised)))
         .active(|el| el.bg(p.raised))
         .children(icon.map(|icon| Icon::new(icon).size_5().flex_none().text_color(p.brand)))
         .child(
@@ -1664,7 +1664,7 @@ pub(super) fn option(id: impl Into<ElementId>, label: &str, detail: &str, on: bo
         .role(Role::RadioButton)
         .aria_label(label.to_owned())
         .aria_toggled(on.into())
-        .when(!on, |el| el.cursor_pointer().when(!gpui_kit::is_mobile(), |el| el.hover(|el| el.bg(p.raised))).active(|el| el.bg(p.raised)))
+        .when(!on, |el| el.cursor_pointer().when(!base::is_mobile(), |el| el.hover(|el| el.bg(p.raised))).active(|el| el.bg(p.raised)))
         .when(on, |el| el.child(Icon::new(IconName::Check).size_5().flex_none().text_color(p.text)))
 }
 

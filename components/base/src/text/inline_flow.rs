@@ -1192,8 +1192,8 @@ mod tests {
     fn atomic_objects_wrap_and_share_a_baseline_at_multiple_font_sizes() {
         use super::super::inline::test_draw::in_prepaint;
         use super::super::inline::test_fonts::{BODY, WideMonoTextSystem};
-        use gpui::TestApp;
-        let mut app = TestApp::with_text_system(Arc::new(WideMonoTextSystem));
+        use gpui::TestAppContext;
+        let mut app = TestAppContext::builder().with_text_system(Arc::new(WideMonoTextSystem)).build();
         in_prepaint(&mut app, |window, cx| {
             for scale in [1., 1.5, 2.] {
                 let style = TextStyle {
@@ -1285,9 +1285,9 @@ mod tests {
     #[test]
     fn inline_code_near_the_wrap_width_does_not_overflow_the_flow() {
         use super::super::inline::test_fonts::{BODY, MONO, WideMonoTextSystem};
-        use gpui::{AbsoluteLength, Empty, HighlightStyle, TestApp};
+        use gpui::{AbsoluteLength, Empty, HighlightStyle, TestAppContext};
 
-        let mut app = TestApp::with_text_system(Arc::new(WideMonoTextSystem));
+        let mut app = TestAppContext::builder().with_text_system(Arc::new(WideMonoTextSystem)).build();
         let mut window = app.open_window(|_, _| Empty);
 
         let font_size = px(10.);
@@ -1388,8 +1388,8 @@ mod tests {
     #[test]
     fn long_inline_code_wraps_in_mixed_flow() {
         use super::super::inline::test_fonts::{BODY, MONO, WideMonoTextSystem};
-        use gpui::{Empty, TestApp};
-        let mut app = TestApp::with_text_system(Arc::new(WideMonoTextSystem));
+        use gpui::{Empty, TestAppContext};
+        let mut app = TestAppContext::builder().with_text_system(Arc::new(WideMonoTextSystem)).build();
         let mut window = app.open_window(|_, _| Empty);
         let style = TextStyle {
             font_family: BODY.into(),
@@ -1439,9 +1439,9 @@ mod tests {
     #[test]
     fn inline_code_size_is_relative_and_uses_the_native_body_baseline() {
         use super::super::inline::test_fonts::{BODY, MONO, WideMonoTextSystem};
-        use gpui::{Empty, TestApp};
+        use gpui::{Empty, TestAppContext};
 
-        let mut app = TestApp::with_text_system(Arc::new(WideMonoTextSystem));
+        let mut app = TestAppContext::builder().with_text_system(Arc::new(WideMonoTextSystem)).build();
         let mut window = app.open_window(|_, _| Empty);
         // These are the 16px body size and the example-markdown preview's
         // 1.25x/1.5x inherited text-size zooms.

@@ -475,7 +475,7 @@ impl BeeperApp {
             .child(div().pb(px(GAP - 8.)).text_size(fs(18.)).font_weight(FontWeight::SEMIBOLD).child(tn!(n, "Delete message?", "Delete {n} messages?")))
             .child(button("delete-me", t!("Delete for me"), p.lifted, p.negative).when(live, |el| el.on_click(cx.listener(|this, _, _, cx| this.delete_chosen(false, cx)))))
             .when(everyone, |el| {
-                el.child(button("delete-everyone", t!("Delete for everyone"), p.negative, gpui_kit::white()).when(live, |el| el.on_click(cx.listener(|this, _, _, cx| this.delete_chosen(true, cx)))))
+                el.child(button("delete-everyone", t!("Delete for everyone"), p.negative, gpui::white()).when(live, |el| el.on_click(cx.listener(|this, _, _, cx| this.delete_chosen(true, cx)))))
             })
             .child(button("delete-cancel", t!("Cancel"), p.raised, p.text).when(live, |el| {
                 el.on_click(cx.listener(|this, _, _, cx| {
@@ -492,7 +492,7 @@ impl BeeperApp {
                 .flex()
                 .items_center()
                 .justify_center()
-                .bg(gpui_kit::black().opacity(0.6 * v))
+                .bg(gpui::black().opacity(0.6 * v))
                 .occlude()
                 .when(live, |el| {
                     el.on_click(cx.listener(|this, _, _, cx| {

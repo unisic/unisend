@@ -6,7 +6,7 @@
 //! Cost: each keystroke while a query is open scans the ~1900 emoji once (one lowercased name
 //! each), a few tens of microseconds; nothing is kept but `MAX_HITS` indices.
 
-use gpui_kit::component::input::{IndentInline, MoveDown, MoveUp};
+use component::input::{IndentInline, MoveDown, MoveUp};
 
 use super::*;
 use crate::emoji;
@@ -151,8 +151,8 @@ impl BeeperApp {
                         .px(px(12.))
                         .gap(px(10.))
                         .cursor_pointer()
-                        .when(row == selected && !gpui_kit::is_mobile(), |el| el.bg(p.raised))
-                        .when(!gpui_kit::is_mobile(), |el| el.hover(|el| el.bg(p.raised)))
+                        .when(row == selected && !base::is_mobile(), |el| el.bg(p.raised))
+                        .when(!base::is_mobile(), |el| el.hover(|el| el.bg(p.raised)))
                         .active(|el| el.bg(p.raised))
                         .child(div().w(px(28.)).flex_none().text_size(px(24.)).child(emoji::styled(e.as_str(), Vec::new())))
                         .child(div().flex_1().min_w_0().truncate().text_size(fs(16.)).text_color(p.text).child(code))

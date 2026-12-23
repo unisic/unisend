@@ -7,7 +7,7 @@
 
 use super::panels::card;
 use super::*;
-use gpui_kit::component::switch::Switch;
+use component::switch::Switch;
 use crate::accounts::MAX;
 use crate::backend::Backend;
 
@@ -773,7 +773,7 @@ impl BeeperApp {
                     .rounded(px(12.))
                     .role(Role::Button)
                     .aria_label(label)
-                    .when(!current, |el| el.cursor_pointer().when(!gpui_kit::is_mobile(), |el| el.hover(|el| el.bg(p.raised))).active(|el| el.bg(p.raised)))
+                    .when(!current, |el| el.cursor_pointer().when(!base::is_mobile(), |el| el.hover(|el| el.bg(p.raised))).active(|el| el.bg(p.raised)))
                     .child(avatar(&name, Some(&picture), ACCOUNT_FACE, cx))
                     .child(
                         v_flex()
@@ -810,7 +810,7 @@ impl BeeperApp {
             )
             .when(!full, |el| {
                 el.cursor_pointer()
-                    .when(!gpui_kit::is_mobile(), |el| el.hover(|el| el.bg(p.raised)))
+                    .when(!base::is_mobile(), |el| el.hover(|el| el.bg(p.raised)))
                     .active(|el| el.bg(p.raised))
                     .on_click(cx.listener(|this, _, window, cx| this.add_account(window, cx)))
             });
@@ -834,7 +834,7 @@ impl BeeperApp {
             .aria_label(t!("Accounts"))
             .aria_expanded(open)
             .cursor_pointer()
-            .when(!gpui_kit::is_mobile(), |el| el.hover(|el| el.bg(p.raised)))
+            .when(!base::is_mobile(), |el| el.hover(|el| el.bg(p.raised)))
             .active(|el| el.bg(p.raised))
             .when(!open && unread > 0, |el| el.child(count_pill(unread as u64, false, cx)))
             .child(Icon::new(if open { IconName::ChevronUp } else { IconName::ChevronDown }).size_5().text_color(p.muted))

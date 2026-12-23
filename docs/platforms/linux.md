@@ -135,7 +135,7 @@ cookie jar after each probe once the address matches. Nothing is written to disk
 | A video a network refuses, made into an MP4 when the user agrees: the system's `ffmpeg` on `PATH`, optional (without it the offer is not made) | `src/backend/mp4.rs` |
 | Signing in to a network in a browser window | `src/weblogin.rs`, started by `web_login` in `src/lib.rs` |
 | Launcher and icons | `packaging/linux/`; the window's `app_id` in `src/lib.rs` must stay the `.desktop` file's name, or the shell shows no icon |
-| Fixes to GPUI's Wayland layer (raise from a notification, pasting files) | `vendor/gpui-pre-linux/PATCHES.md` |
+| Fixes to GPUI's Wayland layer (raise from a notification, pasting files, copying a picture) | the `unisic/gpui` fork, `crates/gpui_platform_linux` |
 
 The store and files are plain on disk: no key store is wired on desktop
 ([data-encryption.md](../data-encryption.md)). App lock is the app PIN only

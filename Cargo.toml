@@ -27,8 +27,6 @@ edition = "2024"
 
 # Versions as gpui-kit 13c716b pinned them; all already in Cargo.lock.
 [workspace.dependencies]
-gpui-kit = { path = "components/kit" }
-gpui-component = { path = "components/component" }
 gpui-base = { path = "components/base" }
 gpui-component-macros = { path = "components/component-macros" }
 gpui-kit-assets = { path = "components/assets" }
@@ -82,17 +80,22 @@ rusqlite = { version = "0.40", default-features = false, features = ["bundled", 
 fontdb = { version = "0.23", default-features = false }
 memmap2 = "0.9"
 ttf-parser = { version = "0.25", default-features = false, features = ["opentype-layout"] }
-# Already in the tree (gpui-kit's Markdown view): the composer's CommonMark turned into Matrix HTML.
+# Already in the tree (the components' Markdown view): the composer's CommonMark turned into Matrix HTML.
 markdown = { version = "1", default-features = false }
 # Already in the tree (rustls through matrix-sdk), same features: the app PIN's salt, PBKDF2 and
 # constant-time comparison.
 aws-lc-rs = { version = "1", default-features = false, features = ["aws-lc-sys"] }
 # Already in the tree (matrix-sdk): the data key is wiped from memory when dropped.
 zeroize = "1"
-# components/kit re-exports gpui and, on desktop, its platform layer.
-gpui-kit = { workspace = true, default-features = false, features = ["component", "assets"] }
+gpui.workspace = true
+# components/: base widgets and motion, the styled components on them, and their icon set.
+base = { package = "gpui-base", path = "components/base" }
+component = { package = "gpui-component", path = "components/component" }
+assets = { package = "gpui-kit-assets", path = "components/assets" }
 
 [target.'cfg(not(target_os = "android"))'.dependencies]
+# GPUI's desktop platforms; Android brings its own in gpui_platform_android.
+gpui_platform.workspace = true
 env_logger = "0.11"
 dirs = "6"
 

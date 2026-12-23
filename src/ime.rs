@@ -14,9 +14,9 @@
 use std::cell::RefCell;
 use std::ops::Range;
 
-use gpui_kit::component::RopeExt as _;
-use gpui_kit::component::input::{InputState, TextareaState};
-use gpui_kit::{App, ContentMask, Entity, Focusable as _, Hsla, IntoElement, MouseDownEvent, Pixels, Styled as _, Window, canvas, fill, point, px, size};
+use component::RopeExt as _;
+use component::input::{InputState, TextareaState};
+use gpui::{App, ContentMask, Entity, Focusable as _, Hsla, IntoElement, MouseDownEvent, Pixels, Styled as _, Window, canvas, fill, point, px, size};
 
 use crate::Palette;
 
@@ -156,7 +156,7 @@ pub(crate) fn marks<F: Into<Field>>(input: F) -> impl IntoElement + use<F> {
 /// Brings back the Android keyboard the user hid (Back, swipe down) when a press leaves the focused
 /// input focused, as a tap on that input does. Place it once in the window's root; it takes no space.
 /// shortcut: any press that moves no focus counts, also one on a disabled button (it stops the root
-/// from taking focus); check the press hit the input once gpui-kit reports taps on a focused input.
+/// from taking focus); check the press hit the input once the components report taps on a focused input.
 pub(crate) fn taps() -> impl IntoElement {
     canvas(
         |_, _, _| (),
@@ -210,7 +210,7 @@ fn paint_marks(input: &Field, window: &mut Window, cx: &mut App) {
         let mut quads = Vec::new();
         if let Some(comp) = comp.as_ref().map(bytes).filter(|r| !r.is_empty()) {
             for (x0, x1, y) in lines(&comp) {
-                quads.push(fill(gpui_kit::Bounds::new(point(x0, y), size(x1 - x0, px(1.))), p.text));
+                quads.push(fill(gpui::Bounds::new(point(x0, y), size(x1 - x0, px(1.))), p.text));
             }
         }
         for (range, word) in &spell {
@@ -231,17 +231,17 @@ fn paint_marks(input: &Field, window: &mut Window, cx: &mut App) {
 }
 
 /// A dotted line from `x0` to `x1`: round 2 px dots, 2 px apart, as a spell checker marks a word.
-fn dots(x0: Pixels, x1: Pixels, y: Pixels, color: Hsla) -> impl Iterator<Item = gpui_kit::PaintQuad> {
+fn dots(x0: Pixels, x1: Pixels, y: Pixels, color: Hsla) -> impl Iterator<Item = gpui::PaintQuad> {
     const DOT: f32 = 2.;
     let count = (f32::from(x1 - x0) / (DOT * 2.)).ceil() as usize;
-    (0..count).map(move |i| fill(gpui_kit::Bounds::new(point(x0 + px(i as f32 * DOT * 2.), y - px(DOT / 2.)), size(px(DOT), px(DOT))), color).corner_radii(px(DOT / 2.)))
+    (0..count).map(move |i| fill(gpui::Bounds::new(point(x0 + px(i as f32 * DOT * 2.), y - px(DOT / 2.)), size(px(DOT), px(DOT))), color).corner_radii(px(DOT / 2.)))
 }
 
 #[cfg(target_os = "android")]
 pub(crate) use android::{follow, on_picture, set_incognito, tapped};
 
 #[cfg(not(target_os = "android"))]
-pub(crate) fn follow<T: 'static>(_: impl Into<Field>, _: &mut gpui_kit::Window, _: &mut gpui_kit::Context<T>) {}
+pub(crate) fn follow<T: 'static>(_: impl Into<Field>, _: &mut gpui::Window, _: &mut gpui::Context<T>) {}
 
 /// Settings > Privacy > Incognito keyboard; only the Android keyboard has the flag.
 #[cfg(not(target_os = "android"))]
@@ -253,7 +253,7 @@ pub(crate) fn tapped() {}
 
 /// Where a picture the Android keyboard inserts goes (its clipboard, stickers); desktop pastes on its own.
 #[cfg(not(target_os = "android"))]
-pub(crate) fn on_picture(_: impl Fn(std::path::PathBuf, &mut gpui_kit::App) + 'static) {}
+pub(crate) fn on_picture(_: impl Fn(std::path::PathBuf, &mut gpui::App) + 'static) {}
 
 #[cfg(target_os = "android")]
 mod android {
@@ -263,8 +263,8 @@ mod android {
     use std::path::PathBuf;
     use std::sync::{Mutex, OnceLock};
 
-    use gpui_kit::component::input::{InputEvent, InputState, TextareaState};
-    use gpui_kit::{AnyEntity, AnyWeakEntity, App, Context, EntityInputHandler, Focusable as _, Window};
+    use component::input::{InputEvent, InputState, TextareaState};
+    use gpui::{AnyEntity, AnyWeakEntity, App, Context, EntityInputHandler, Focusable as _, Window};
     use gpui_mobile::android::jni::{activity, get_string, with_env};
     use jni::objects::{JIntArray, JObject, JValue};
     use tokio::sync::mpsc;

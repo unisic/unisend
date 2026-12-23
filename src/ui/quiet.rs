@@ -8,7 +8,7 @@ use super::disappear::timer_row;
 use super::panels::{Page, ROW_H, card, footnote, link, row};
 use super::*;
 use crate::quiet::{self, ChatNotify, MAX_CHATS, MAX_PROFILES, Manual, Schedule};
-use gpui_kit::component::switch::Switch;
+use component::switch::Switch;
 use std::collections::BTreeMap;
 
 const HOUR_MS: u64 = 3_600_000;

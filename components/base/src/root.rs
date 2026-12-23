@@ -269,7 +269,7 @@ impl Root {
             cx.propagate();
             return;
         }
-        cx.write_to_clipboard(ClipboardItem::new_string(text));
+        cx.write_clipboard(gpui::ClipboardKind::Standard, ClipboardItem::new_string(text));
     }
 }
 impl Styled for Root {

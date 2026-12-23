@@ -367,7 +367,7 @@ impl BeeperApp {
                             .px(px(GUTTER))
                             .gap(px(GAP))
                             .cursor_pointer()
-                            .when(!gpui_kit::is_mobile(), |el| el.hover(|el| el.bg(if chosen { p.raised } else { p.surface })))
+                            .when(!base::is_mobile(), |el| el.hover(|el| el.bg(if chosen { p.raised } else { p.surface })))
                             .when(chosen, |el| el.bg(p.raised))
                             .active(|el| el.bg(p.raised))
                             .on_click(cx.listener(move |this, _, _, cx| this.share_pick(id.clone(), cx)))
@@ -426,7 +426,7 @@ impl BeeperApp {
                         .map(|el| {
                             if ready {
                                 el.cursor_pointer()
-                                    .when(!gpui_kit::is_mobile(), |el| el.hover(|el| el.bg(p.muted)))
+                                    .when(!base::is_mobile(), |el| el.hover(|el| el.bg(p.muted)))
                                     .active(|el| el.bg(p.muted))
                                     .on_click(cx.listener(|this, _, _, cx| this.share_send(cx)))
                             } else {

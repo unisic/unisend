@@ -7,7 +7,7 @@
 use super::info::{MEMBER_AVATAR, ROW_H};
 use super::panels::card;
 use super::*;
-use gpui_kit::component::switch::Switch;
+use component::switch::Switch;
 use crate::backend::group::{Change, Join};
 use crate::i18n::{t, tn};
 

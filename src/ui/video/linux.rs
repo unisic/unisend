@@ -12,10 +12,10 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use gpui_kit::assets::IconName;
-use gpui_kit::component::{Icon, h_flex};
-use gpui_kit::prelude::FluentBuilder as _;
-use gpui_kit::*;
+use assets::IconName;
+use component::{Icon, h_flex};
+use gpui::prelude::FluentBuilder as _;
+use gpui::*;
 use gstreamer as gst;
 use gstreamer::glib;
 use gstreamer::prelude::*;
@@ -335,7 +335,7 @@ fn button(id: &'static str, icon: IconName, label: &'static str) -> Stateful<Div
         .cursor_pointer()
         .text_color(white())
         .hover(|el| el.bg(white().opacity(0.12)))
-        .tooltip(move |window, cx| gpui_kit::component::tooltip::Tooltip::new(label).build(window, cx))
+        .tooltip(move |window, cx| component::tooltip::Tooltip::new(label).build(window, cx))
         .child(Icon::new(icon).size_5())
 }
 
@@ -454,7 +454,7 @@ impl Render for Player {
                         .cursor_pointer()
                         .font_features(crate::ui::tabular())
                         .hover(|el| el.bg(white().opacity(0.12)))
-                        .tooltip(|window, cx| gpui_kit::component::tooltip::Tooltip::new(t!("Playback speed")).build(window, cx))
+                        .tooltip(|window, cx| component::tooltip::Tooltip::new(t!("Playback speed")).build(window, cx))
                         .on_click(cx.listener(|player, _, _, cx| player.next_speed(cx)))
                         .child(SPEEDS[self.speed].1),
                 )

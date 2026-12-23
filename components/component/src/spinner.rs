@@ -1,7 +1,7 @@
 use crate::{Icon, IconName, Sizable, Size};
 use gpui::{
     Animation, AnimationExt as _, App, Hsla, IntoElement, ParentElement, RenderOnce, Styled as _,
-    Transformation, Window, div, ease_in_out, percentage, prelude::FluentBuilder as _,
+    Transformation, Window, div, ease_in_out, turns, prelude::FluentBuilder as _,
 };
 use instant::Duration;
 
@@ -67,7 +67,7 @@ impl RenderOnce for Spinner {
                     .with_animation(
                         "circle",
                         Animation::new(self.speed).repeat().with_easing(self.easing),
-                        |this, delta| this.transform(Transformation::rotate(percentage(delta))),
+                        |this, delta| this.transform(Transformation::rotate(turns(delta))),
                     ),
             )
             .into_element()

@@ -483,7 +483,7 @@ impl BeeperApp {
                             this.close_confirm(cx);
                         }))
                     }))
-                    .child(button("leave-confirm", act, if calm { p.text } else { p.negative }, if calm { p.ground } else { gpui_kit::white() }).when(live, |el| el.on_click(cx.listener(|this, _, _, cx| this.confirmed(cx))))),
+                    .child(button("leave-confirm", act, if calm { p.text } else { p.negative }, if calm { p.ground } else { gpui::white() }).when(live, |el| el.on_click(cx.listener(|this, _, _, cx| this.confirmed(cx))))),
             )
             .opacity(v)
             .top(px(8. * (1. - v)));
@@ -495,7 +495,7 @@ impl BeeperApp {
                 .flex()
                 .items_center()
                 .justify_center()
-                .bg(gpui_kit::black().opacity(0.6 * v))
+                .bg(gpui::black().opacity(0.6 * v))
                 .occlude()
                 .when(live, |el| {
                     el.on_click(cx.listener(|this, _, _, cx| {
@@ -861,7 +861,7 @@ impl BeeperApp {
                 .gap(px(GAP))
                 .cursor_pointer()
                 .active(|el| el.bg(p.raised))
-                .when(!gpui_kit::is_mobile(), |el| el.hover(|el| el.bg(p.surface)))
+                .when(!base::is_mobile(), |el| el.hover(|el| el.bg(p.surface)))
                 .child(lead)
                 .child(
                     v_flex()

@@ -862,7 +862,11 @@ dependencies = [
  "env_logger",
  "fontdb",
  "futures-util",
- "gpui-kit",
+ "gpui",
+ "gpui-base",
+ "gpui-component",
+ "gpui-kit-assets",
+ "gpui_platform",
  "gpui_platform_android",
  "gpui_platform_linux",
  "gstreamer",
@@ -3200,7 +3204,6 @@ dependencies = [
  "gpui_sum_tree",
  "gpui_util",
  "hashlink",
- "hdrhistogram",
  "heapless",
  "icu_segmenter",
  "image",
@@ -3330,17 +3333,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "gpui-kit"
-version = "0.6.5"
-dependencies = [
- "gpui",
- "gpui-base",
- "gpui-component",
- "gpui-kit-assets",
- "gpui_platform",
-]
-
-[[package]]
 name = "gpui-kit-assets"
 version = "0.6.5"
 dependencies = [
@@ -3409,7 +3401,6 @@ dependencies = [
  "gpui_platform_macos",
  "gpui_platform_web",
  "gpui_platform_windows",
- "gpui_renderer_wgpu",
 ]
 
 [[package]]
@@ -3944,16 +3935,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a596f1b20ed2cc5ecac41a164aaebc7258057060f06c0cf7a2ba3991ee7990fb"
 dependencies = [
  "hashbrown 0.17.1",
-]
-
-[[package]]
-name = "hdrhistogram"
-version = "7.6.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f49d1053f4708f0af3cf9fc5bffc7e68a914a3c45becb231c80068c9c3f78bea"
-dependencies = [
- "byteorder",
- "num-traits",
 ]
 
 [[package]]

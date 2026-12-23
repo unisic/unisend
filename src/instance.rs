@@ -10,7 +10,7 @@ use std::path::Path;
 #[cfg(unix)]
 use std::time::Duration;
 
-use gpui_kit::App;
+use gpui::App;
 
 /// Bytes an activation token may take; KWin's are about 40.
 #[cfg(unix)]

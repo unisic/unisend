@@ -343,7 +343,7 @@ impl BeeperApp {
                         .bg(p.raised)
                         .text_color(p.text)
                         .cursor_pointer()
-                        .when(!gpui_kit::is_mobile(), |el| el.hover(|el| el.bg(p.lifted)))
+                        .when(!base::is_mobile(), |el| el.hover(|el| el.bg(p.lifted)))
                         .active(|el| el.bg(p.lifted))
                         .when(away, |el| el.on_click(cx.listener(|this, _, _, cx| this.jump_to_newest(cx))))
                         .child(Icon::new(IconName::ArrowDown).size_5())

@@ -31,7 +31,7 @@ impl WindowTouchSelectionOverlay {
         let text = TextSelection::selected_text(window, cx);
         let text = text.trim();
         if !text.is_empty() {
-            cx.write_to_clipboard(ClipboardItem::new_string(text.to_string()));
+            cx.write_clipboard(gpui::ClipboardKind::Standard, ClipboardItem::new_string(text.to_string()));
         }
         TextSelection::close_edit_menu(window, cx);
     }

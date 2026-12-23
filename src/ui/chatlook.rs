@@ -8,7 +8,7 @@ use super::appearance::{Wallpaper, swatch};
 use super::disappear::{plain_row, timer_row};
 use super::*;
 use crate::ChatColor;
-use gpui_kit::component::Theme;
+use component::Theme;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 

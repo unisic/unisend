@@ -331,7 +331,7 @@ impl BeeperApp {
 
     /// The panel under the composer, in the keyboard's place.
     pub(super) fn render_emoji_panel(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
-        if self.emoji_open != Some(Target::Composer) || !gpui_kit::is_mobile() {
+        if self.emoji_open != Some(Target::Composer) || !base::is_mobile() {
             return None;
         }
         let (_, bottom) = crate::insets();
@@ -350,7 +350,7 @@ impl BeeperApp {
     /// beside. A click anywhere else closes it; nothing is dimmed.
     pub(super) fn render_emoji_popover(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
         let react = matches!(self.emoji_open.as_ref()?, Target::React(_));
-        if gpui_kit::is_mobile() {
+        if base::is_mobile() {
             return None;
         }
         let p = Palette::of(cx);
@@ -396,7 +396,7 @@ impl BeeperApp {
     /// picked. Opened from the long-press menu it rises over the menu's fading dim, its own scrim
     /// already full, so the screen never brightens between the two.
     pub(super) fn render_emoji_sheet(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let live = gpui_kit::is_mobile() && matches!(self.emoji_open, Some(Target::React(_) | Target::Quick(_)));
+        let live = base::is_mobile() && matches!(self.emoji_open, Some(Target::React(_) | Target::Quick(_)));
         if live && !self.emoji_pick.sheet.is_live() {
             self.emoji_pick.sheet.handoff = self.menu.is_some();
         }
@@ -490,7 +490,7 @@ impl BeeperApp {
                                         .justify_center()
                                         .rounded(px(10.))
                                         .cursor_pointer()
-                                        .when(!gpui_kit::is_mobile(), |el| el.hover(|el| el.bg(p.raised)))
+                                        .when(!base::is_mobile(), |el| el.hover(|el| el.bg(p.raised)))
                                         .active(|el| el.bg(p.raised))
                                         .text_size(px(GLYPH))
                                         .line_height(px(CELL))
@@ -556,7 +556,7 @@ impl BeeperApp {
                         .rounded_full()
                         .cursor_pointer()
                         .when(n == tone, |el| el.border_2().border_color(p.text))
-                        .when(!gpui_kit::is_mobile(), |el| el.hover(|el| el.bg(p.raised)))
+                        .when(!base::is_mobile(), |el| el.hover(|el| el.bg(p.raised)))
                         .active(|el| el.bg(p.raised))
                         .text_size(px(GLYPH - 4.))
                         .line_height(px(TONE_CELL))

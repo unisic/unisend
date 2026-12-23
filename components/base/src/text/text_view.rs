@@ -615,7 +615,7 @@ impl Element for TextView {
                     cx.propagate();
                     return;
                 }
-                cx.write_to_clipboard(gpui::ClipboardItem::new_string(text));
+                cx.write_clipboard(gpui::ClipboardKind::Standard, gpui::ClipboardItem::new_string(text));
             })
             .on_action(window.listener_for(&state, TextViewState::on_action_select_all))
             .child(state.clone())
@@ -2002,7 +2002,7 @@ mod tests {
     #[test]
     fn inline_code_heading_reserves_painted_wrapped_lines_and_list_baseline() {
         use crate::text::inline::test_fonts::{MONO, WideMonoTextSystem};
-        use gpui::{TestApp, rems};
+        use gpui::{TestAppContext, rems};
 
         const MARKDOWN: &str = "The same words with inline code.\n\nThe same words with `inline code`.\n\n- The same words with inline code.\n- The same words with `inline code`.\n\n# Heading with inline code\n# Heading with `inline code`\n\nthis is a test";
 
@@ -2025,7 +2025,7 @@ mod tests {
         }
 
         fn draw(
-            app: &mut TestApp,
+            app: &mut TestAppContext,
             width: Pixels,
             preview_zoom: f32,
         ) -> (Bounds<Pixels>, Vec<Bounds<Pixels>>, String) {
@@ -2051,7 +2051,7 @@ mod tests {
             })
         }
 
-        let mut app = TestApp::with_text_system(Arc::new(WideMonoTextSystem));
+        let mut app = TestAppContext::builder().with_text_system(Arc::new(WideMonoTextSystem)).build();
         app.update(|cx| {
             crate::init(cx);
             crate::Theme::global_mut(cx).tokens.typography.mono = MONO.into();
@@ -2106,7 +2106,7 @@ mod tests {
     #[test]
     fn inline_code_list_body_paint_origin_matches_plain_list_item() {
         use crate::text::inline::test_fonts::{MONO, WideMonoTextSystem};
-        use gpui::{TestApp, rems};
+        use gpui::{TestAppContext, rems};
 
         struct ListRoot {
             plain: Entity<TextViewState>,
@@ -2125,7 +2125,7 @@ mod tests {
             }
         }
 
-        fn draw(app: &mut TestApp, preview_zoom: f32) -> (Pixels, Pixels) {
+        fn draw(app: &mut TestAppContext, preview_zoom: f32) -> (Pixels, Pixels) {
             let mut window = app.open_window(|_, cx| ListRoot {
                 plain: cx.new(|cx| TextViewState::markdown("- plain body words", cx)),
                 code: cx.new(|cx| TextViewState::markdown("- plain `code` words", cx)),
@@ -2152,7 +2152,7 @@ mod tests {
             })
         }
 
-        let mut app = TestApp::with_text_system(Arc::new(WideMonoTextSystem));
+        let mut app = TestAppContext::builder().with_text_system(Arc::new(WideMonoTextSystem)).build();
         app.update(|cx| {
             crate::init(cx);
             crate::Theme::global_mut(cx).tokens.typography.mono = MONO.into();
@@ -2169,7 +2169,7 @@ mod tests {
     #[test]
     fn inline_code_fragment_does_not_paint_past_its_reserved_row() {
         use crate::text::inline::test_fonts::{MONO, WideMonoTextSystem};
-        use gpui::TestApp;
+        use gpui::TestAppContext;
 
         const TEXT_BACKGROUND: u32 = 0x20f0b0;
 
@@ -2187,7 +2187,7 @@ mod tests {
             }
         }
 
-        let mut app = TestApp::with_text_system(Arc::new(WideMonoTextSystem));
+        let mut app = TestAppContext::builder().with_text_system(Arc::new(WideMonoTextSystem)).build();
         app.update(|cx| {
             crate::init(cx);
             crate::Theme::global_mut(cx).tokens.typography.mono = MONO.into();

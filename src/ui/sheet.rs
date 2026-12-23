@@ -455,9 +455,9 @@ mod tests {
     // Not `super::*`: GPUI's own `test` attribute would shadow the standard one.
     use std::time::{Duration, Instant};
 
-    use gpui_kit::TouchPhase;
+    use gpui::TouchPhase;
 
-    use gpui_kit::{ScrollDelta, point, px};
+    use gpui::{ScrollDelta, point, px};
 
     use super::{OWNED, SCRIM, SheetMotion, dismisses, motion, own_pan, reset, stagger, withheld};
 

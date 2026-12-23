@@ -95,7 +95,7 @@ impl BeeperApp {
             let _ = self.cmd.try_send(Cmd::EditHistory { room, id: id.clone() });
         }
         self.want_members();
-        self.audience.at = at.filter(|_| !gpui_kit::is_mobile());
+        self.audience.at = at.filter(|_| !base::is_mobile());
         self.audience.open = Some(shown);
         cx.notify();
     }
@@ -393,7 +393,7 @@ impl BeeperApp {
             Line::Person { user, aside, emoji, remove } => {
                 let name = user.as_ref().map_or_else(|| t!("You").to_owned(), |user| self.person_name(user));
                 let face = avatar(&name, user.as_ref().and_then(|user| self.faces.get(user)), FACE, cx);
-                let hint = remove.is_some().then(|| if gpui_kit::is_mobile() { t!("Tap to remove") } else { t!("Click to remove") });
+                let hint = remove.is_some().then(|| if base::is_mobile() { t!("Tap to remove") } else { t!("Click to remove") });
                 let aside = if emoji {
                     div().flex_none().text_size(fs(20.)).child(crate::emoji::styled(aside, Vec::new())).into_any_element()
                 } else {
@@ -416,7 +416,7 @@ impl BeeperApp {
                     Some(key) => {
                         let id = id.to_owned();
                         row.cursor_pointer()
-                            .when(!gpui_kit::is_mobile(), |el| el.hover(|el| el.bg(p.raised)))
+                            .when(!base::is_mobile(), |el| el.hover(|el| el.bg(p.raised)))
                             .active(|el| el.bg(p.raised))
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 this.close_people(cx);

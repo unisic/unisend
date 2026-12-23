@@ -6,8 +6,8 @@ use std::collections::VecDeque;
 use std::ops::Range;
 use std::rc::Rc;
 
-use gpui_kit::component::{h_flex, v_flex};
-use gpui_kit::*;
+use component::{h_flex, v_flex};
+use gpui::*;
 
 use super::appearance::fs;
 use super::taps;
@@ -285,7 +285,7 @@ pub(super) fn pressed_text() -> bool {
 }
 
 /// A message's text. On a computer the mouse selects it as in a browser: a drag, a double click for
-/// a word, a triple for a line, and Ctrl+C copies; gpui-kit's `TextSelectionLayer` in the window's
+/// a word, a triple for a line, and Ctrl+C copies; the components' `TextSelectionLayer` in the window's
 /// `Root` does that work. Over a link the pointer is a hand.
 struct Body {
     id: ElementId,
@@ -315,7 +315,7 @@ impl Element for Body {
     }
 
     fn request_layout(&mut self, id: Option<&GlobalElementId>, inspector: Option<&InspectorElementId>, window: &mut Window, cx: &mut App) -> (LayoutId, Self::RequestLayoutState) {
-        let handle = (!gpui_kit::is_mobile()).then(|| {
+        let handle = (!base::is_mobile()).then(|| {
             // A drag changes the selection between frames; without the refresh the window draws it
             // only when something else redraws, so the highlight trails the pointer in jumps.
             window.with_element_state(id.expect("Body has an id"), |kept: Option<(base::TextSelectionHandle, Subscription)>, window| {

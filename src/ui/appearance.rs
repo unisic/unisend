@@ -4,10 +4,10 @@
 use std::path::Path;
 use std::sync::atomic::{AtomicU32, Ordering};
 
-use gpui_kit::component::Theme;
-use gpui_kit::component::slider::{Slider, SliderState};
+use component::Theme;
+use component::slider::{Slider, SliderState};
 
-pub(super) use gpui_kit::component::slider::SliderEvent;
+pub(super) use component::slider::SliderEvent;
 
 use super::panels::row;
 use super::*;
@@ -407,7 +407,7 @@ fn paper_layer(paper: Wallpaper, photo: Option<&Arc<Image>>, dim: u8, radius: f3
     Some(match (paper, photo) {
         (Wallpaper::Photo, Some(photo)) => layer
             .child(img(photo.clone()).size_full().rounded(px(radius)).object_fit(ObjectFit::Cover))
-            .child(div().absolute().inset_0().rounded(px(radius)).bg(gpui_kit::black().opacity(f32::from(dim) / 100.)))
+            .child(div().absolute().inset_0().rounded(px(radius)).bg(gpui::black().opacity(f32::from(dim) / 100.)))
             .into_any_element(),
         (wallpaper, _) => layer.when_some(wallpaper.fill(&Palette::of(cx)), |el, fill| el.bg(fill)).into_any_element(),
     })

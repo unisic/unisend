@@ -11,7 +11,7 @@ use crate::backend::verify::Trust;
 use crate::i18n::t;
 use crate::tones::Tone;
 use appearance::Wallpaper;
-use gpui_kit::component::switch::Switch;
+use component::switch::Switch;
 
 /// What an exported file says it is, and its layout's version.
 const KIND: &str = "unisend-settings";
@@ -156,7 +156,7 @@ fn choice(id: impl Into<ElementId>, label: &str, cx: &App) -> Stateful<Div> {
         .role(Role::Button)
         .aria_label(label.to_owned())
         .cursor_pointer()
-        .when(!gpui_kit::is_mobile(), |el| el.hover(|el| el.bg(p.raised)))
+        .when(!base::is_mobile(), |el| el.hover(|el| el.bg(p.raised)))
         .active(|el| el.bg(p.raised))
         .child(Icon::new(IconName::MonitorSmartphone).size_5().flex_none().text_color(p.brand))
         .child(div().flex_1().min_w_0().text_size(fs(16.)).line_height(fs(22.)).child(label.to_owned()))

@@ -16,7 +16,7 @@ The product is Unisend, and every text a user reads says so. Older names are ide
 installed copies and run-time lookups depend on, so they stay as they are: the crate and binary
 `beeper-gpui`, the environment prefix `BEEPER_GPUI_`, the data directory `beeper-gpui`, the app id
 and Java package `dev.gpui.beeper`, the Keystore alias `murmur-data` (renaming it loses every
-user's data key), and the `murmur patch` marks in `vendor/`.
+user's data key).
 
 ## Shape
 
@@ -28,7 +28,7 @@ user's data key), and the `murmur patch` marks in `vendor/`.
 - `src/lib.rs`: both entry points (`run_desktop`, `android_main`), `Settings`, `Palette`, and the
   Android JNI helpers.
 - One UI serves phone and desktop. Layout follows width: a window narrower than `NARROW` gets the
-  phone layout, on any platform. `gpui_kit::is_mobile()` is a compile-time "this is Android",
+  phone layout, on any platform. `base::is_mobile()` is a compile-time "this is Android",
   for what only a phone has. Platform code sits behind `cfg(target_os)`.
 - What a bridged network accepts comes from `com.beeper.room_features` (`src/backend/features.rs`):
   an act the network cannot take is hidden, not left to fail.
@@ -60,7 +60,10 @@ the platform's file before changing its code or building for it.
   records how Beeper's own apps store it, so changes stay in sync with them.
 - Files on disk, keys, sign-in and sign-out: `docs/data-encryption.md`. The app lock:
   `docs/applock.md`.
-- `vendor/`: the `PATCHES.md` beside the code, and add every new patch to it.
+- GPUI is the `unisic/gpui` fork (branch `android-platform`, Android in
+  `gpui_platform_android`), usable by any app: a fix to GPUI is a commit there with no Unisend
+  name in it, and the pin in `Cargo.toml` moves with it. The components Unisend draws with live
+  in `components/` (started from gpui-kit, `components/NOTICE`).
 - Tests that need a homeserver, environment variables, KLIPY and update builds:
   `docs/development.md`.
 - What Signal, WhatsApp, Instagram and Messenger do, and what bridges cannot carry:

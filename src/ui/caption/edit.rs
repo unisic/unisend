@@ -648,7 +648,7 @@ impl BeeperApp {
         let ed = self.preview.editor.as_ref()?;
         let p = Palette::of(cx);
         let (top, bottom) = crate::insets();
-        let (white, black) = (gpui_kit::white(), gpui_kit::black());
+        let (white, black) = (gpui::white(), gpui::black());
         let can_undo = ed.edits.can_undo() && !ed.saving;
 
         let bar = h_flex()
@@ -899,7 +899,7 @@ impl Overlay {
             if let Some(stroke) = &self.stroke {
                 let color = match stroke.ink {
                     Ink::Pen(c) => hsla(c),
-                    Ink::Blur => gpui_kit::white().opacity(0.5),
+                    Ink::Blur => gpui::white().opacity(0.5),
                 };
                 let mut path = PathBuilder::stroke(px(stroke.width * unit));
                 for (ix, &p) in stroke.points.iter().enumerate() {
@@ -914,16 +914,16 @@ impl Overlay {
             }
         });
         if let Some([x0, y0, x1, y1]) = self.crop {
-            let shade = gpui_kit::black().opacity(0.6);
+            let shade = gpui::black().opacity(0.6);
             let (a, b) = (at([x0, y0]), at([x1, y1]));
             let (left, right, top, bottom) = (rect.origin.x, rect.origin.x + rect.size.width, rect.origin.y, rect.origin.y + rect.size.height);
             for (from, to) in [(point(left, top), point(right, a.y)), (point(left, b.y), point(right, bottom)), (point(left, a.y), point(a.x, b.y)), (point(b.x, a.y), point(right, b.y))] {
                 window.paint_quad(fill(Bounds::from_corners(from, to), shade));
             }
-            window.paint_quad(outline(Bounds::from_corners(a, b), gpui_kit::white(), BorderStyle::Solid));
+            window.paint_quad(outline(Bounds::from_corners(a, b), gpui::white(), BorderStyle::Solid));
             for c in [a, point(b.x, a.y), point(a.x, b.y), b] {
                 let knob = Bounds::new(point(c.x - px(8.), c.y - px(8.)), size(px(16.), px(16.)));
-                window.paint_quad(fill(knob, gpui_kit::white()).corner_radii(px(8.)));
+                window.paint_quad(fill(knob, gpui::white()).corner_radii(px(8.)));
             }
         }
     }

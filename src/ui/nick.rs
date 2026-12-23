@@ -9,7 +9,7 @@ use std::path::Path;
 use super::*;
 use matrix_sdk::ruma::UserId;
 use crate::i18n::t;
-use gpui_kit::component::input::{Textarea, TextareaState};
+use component::input::{Textarea, TextareaState};
 
 /// Signal's limits: 26 characters for each half of a name (one field here) and 240 for a note.
 pub(super) const NICK_MAX: usize = 52;

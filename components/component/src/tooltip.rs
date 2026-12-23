@@ -236,13 +236,6 @@ pub(crate) trait ManagedTooltipExt:
         self.managed_tooltip_with_placement(None, build_tooltip)
     }
 
-    fn managed_tooltip_at(
-        self,
-        placement: Placement,
-        build_tooltip: impl Fn(&mut Window, &mut App) -> AnyView + 'static,
-    ) -> Self {
-        self.managed_tooltip_with_placement(Some(placement), build_tooltip)
-    }
 
     fn managed_tooltip_with_placement(
         self,

@@ -1,7 +1,7 @@
 use gpui::{
-    Anchor, Animation, AnimationExt as _, AnyElement, App, Bounds, Context, Div, ElementId,
+    Anchor, Animation, AnimationExt as _, AnyElement, App, Bounds, Context, ElementId,
     FocusHandle, InteractiveElement as _, IntoElement, MouseButton, ParentElement, PathBuilder,
-    Pixels, Point, RenderOnce, Stateful, StyleRefinement, Styled, Window, canvas, point,
+    Pixels, Point, RenderOnce, StyleRefinement, Styled, Window, canvas, point,
     prelude::FluentBuilder as _, px,
 };
 use std::{cell::Cell, rc::Rc, time::Duration};
@@ -287,26 +287,6 @@ impl ParentElement for Popover {
 impl Styled for Popover {
     fn style(&mut self) -> &mut StyleRefinement {
         &mut self.style
-    }
-}
-
-impl Popover {
-    pub(crate) fn render_popover_content(
-        anchor: Anchor,
-        appearance: bool,
-        _: &mut Window,
-        cx: &mut App,
-    ) -> Stateful<Div> {
-        v_flex()
-            .id("content")
-            .occlude()
-            .tab_group()
-            .when(appearance, |this| this.popover_style(cx).p_3())
-            .map(|this| match anchor {
-                Anchor::TopLeft | Anchor::TopCenter | Anchor::TopRight => this.top_1(),
-                Anchor::BottomLeft | Anchor::BottomCenter | Anchor::BottomRight => this.bottom_1(),
-                Anchor::LeftCenter | Anchor::RightCenter => this.top_1(), // Fallback for centered
-            })
     }
 }
 
