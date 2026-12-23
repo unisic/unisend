@@ -98,7 +98,8 @@ message; the time is printed once under the run. A mention of you is accent text
 semibold; a message that mentions you carries an accent bar on its leading edge. Replies quote in a lighter inset; touching the
 quote goes to the message it quotes.
 
-A picture keeps its own shape, at most 260 by 320. A caption wider than its picture widens both up to
+A picture keeps its own shape, at most 260 by 320. The shape is the one its message gives until its
+thumbnail loads; where the two disagree (a bridge that sends no size or the wrong one), the thumbnail's wins. A caption wider than its picture widens both up to
 that width, where the caption wraps; a picture so widened past 320 tall is cropped. Photos and videos
 one person sends within a minute, only the first with a caption and none reacted to or answered, are
 one pile: the first on top with the count in its corner, the next two peeking out 6 below and to the
@@ -177,7 +178,7 @@ The common acts take one gesture, and each also has a slower way that can be fou
 - A tap on a message shows or hides the line under it: its time and, for your own, its status
   (who has read it in a group); a second tap or a tap on another message takes it back.
 - A long press on a message lifts it over a dimmed screen with six reactions above it and its
-  acts under it: Reply, Edit (your own), Open link, Copy, Save, Forward, Select multiple, Reactions
+  acts under it: Reply, Edit (your own), Open link, Copy, Save, Copy image (a picture, as PNG, on desktop), Forward, Select multiple, Reactions
   (who reacted, when it has any), Info, each where it applies, and one Delete that asks whether for you or for everyone. The right mouse button, or the dots beside a message
   on a wide window, opens the same acts at the pointer; the heart and arrow there react and
   reply. A tap anywhere else closes it. The finger that pressed may slide on, as on iOS: lifted

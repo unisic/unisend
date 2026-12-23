@@ -810,6 +810,23 @@ impl BeeperApp {
                 crate::share_file(&path, mime.as_deref());
                 cx.notify();
             }
+            Export::Copy => {
+                let copying = cx.background_spawn(async move { as_png(&path) });
+                cx.spawn(async move |this, cx| {
+                    let done = copying.await;
+                    let _ = this.update(cx, |this, cx| match done {
+                        Ok(png) => {
+                            cx.write_to_clipboard(ClipboardItem::new_image(&Image::from_bytes(ImageFormat::Png, png)));
+                            this.note(t!("Image copied"), true, cx);
+                        }
+                        Err(e) => {
+                            log::warn!("copy image: {e}");
+                            this.note(t!("Could not copy the image."), true, cx);
+                        }
+                    });
+                })
+                .detach();
+            }
             Export::Save => {
                 let saving = cx.background_spawn(async move { crate::save_file(&path, &name, mime.as_deref()) });
                 cx.spawn(async move |this, cx| {
@@ -1380,6 +1397,17 @@ impl BeeperApp {
                 .into_any_element(),
         )
     }
+}
+
+/// A picture file as PNG, the one image type every program pastes. Only the first frame of a GIF.
+fn as_png(path: &std::path::Path) -> anyhow::Result<Vec<u8>> {
+    let bytes = std::fs::read(path)?;
+    if image_format(&bytes) == Some(ImageFormat::Png) {
+        return Ok(bytes);
+    }
+    let mut out = Cursor::new(Vec::new());
+    image::load_from_memory(&bytes)?.write_to(&mut out, image::ImageFormat::Png)?;
+    Ok(out.into_inner())
 }
 
 #[cfg(test)]

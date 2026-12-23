@@ -122,6 +122,7 @@ pub(super) enum Act {
     Delete,
     EndPoll,
     Save,
+    CopyImage,
     Forward,
     Select,
     Pin,
@@ -144,6 +145,7 @@ impl Act {
             Act::SelectText(_) => ("act-select-text", IconName::TextCursor, t!("Select text")),
             Act::Delete => ("act-delete", IconName::Trash, t!("Delete")),
             Act::EndPoll => ("act-end-poll", IconName::Check, t!("End poll")),
+            Act::CopyImage => ("act-copy-image", IconName::Copy, t!("Copy image")),
             Act::Save => ("act-save", IconName::Download, if cfg!(target_os = "android") { t!("Save to gallery") } else { t!("Save") }),
             Act::Forward => ("act-forward", IconName::Forward, t!("Forward")),
             Act::Select => ("act-select", IconName::ListChecks, t!("Select multiple")),
@@ -184,6 +186,8 @@ fn acts(m: &Msg, kind: MenuKind, extra: bool) -> Vec<Act> {
     out.extend((!m.body.is_empty() && kind == MenuKind::Touch).then(|| Act::SelectText(m.body.clone())));
     out.extend(ends.then_some(Act::EndPoll));
     out.extend(saveable.then_some(Act::Save));
+    // Android's clipboard takes no picture from GPUI.
+    out.extend((saveable && !cfg!(target_os = "android") && m.media.as_ref().is_some_and(|media| media.kind != MediaKind::Video)).then_some(Act::CopyImage));
     out.extend(more_acts(m));
     // One that never left is only dropped; one that did asks whether for everyone or only here.
     out.extend((sent || m.own).then_some(Act::Delete));
@@ -759,6 +763,7 @@ impl BeeperApp {
             Act::Copy(body) => crate::copy(cx, self.picked.take().unwrap_or(body)),
             Act::SelectText(body) => self.select_text(body, window, cx),
             Act::Save => self.export_message(id, crate::backend::Export::Save, cx),
+            Act::CopyImage => self.export_message(id, crate::backend::Export::Copy, cx),
             Act::Forward => self.forward_start(vec![id.to_owned()], window, cx),
             Act::Select => self.select_start(id, cx),
             Act::Pin | Act::Unpin => {

@@ -1004,7 +1004,6 @@ impl Clipboard {
         }
     }
 
-    #[allow(unused)]
     pub(crate) fn set_image(
         &self,
         image: Image,
@@ -1012,9 +1011,10 @@ impl Clipboard {
         wait: WaitConfig,
     ) -> Result<()> {
         let format = self.image_format_atom(image.format);
+        // murmur patch: written under its own type; upstream always said PNG.
         let data = vec![ClipboardData {
             bytes: image.bytes,
-            format: self.inner.atoms.PNG__MIME,
+            format,
         }];
         self.inner.write(data, selection, wait)
     }

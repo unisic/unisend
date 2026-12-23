@@ -367,6 +367,9 @@ pub struct BeeperApp {
     /// Link previews whose GIF came past `MAX_MOVING_THUMBS`: asked for as stills.
     stills: HashSet<String>,
     thumb_order: VecDeque<String>,
+    /// Each kept thumbnail's pixel size, which lays out a picture whose event gives no size or a
+    /// wrong one (`true_dims`). Kept and let go with `thumbs`.
+    shapes: HashMap<String, (u32, u32)>,
     /// When each kept thumbnail was last drawn: one on screen is never the one let go, else a grid
     /// wider than `MAX_THUMBS` would drop and fetch its own pictures in a loop.
     thumb_drawn: HashMap<String, Instant>,
@@ -789,6 +792,7 @@ impl BeeperApp {
             stills: HashSet::new(),
             thumb_at: HashMap::new(),
             thumb_order: VecDeque::new(),
+            shapes: HashMap::new(),
             thumb_drawn: HashMap::new(),
             asked: HashSet::new(),
             viewer: None,
@@ -1003,6 +1007,10 @@ impl BeeperApp {
                         self.stills.insert(id);
                         return;
                     }
+                    // The header only: no pixels are decoded.
+                    if let Some(shape) = image::ImageReader::new(std::io::Cursor::new(&bytes)).with_guessed_format().ok().and_then(|r| r.into_dimensions().ok()) {
+                        self.shapes.insert(id.clone(), shape);
+                    }
                     self.thumbs.insert(id.clone(), Arc::new(Image::from_bytes(format, bytes)));
                     // A fade is over in `ENTER`; only those still running are kept.
                     self.thumb_at.retain(|_, at| at.elapsed() < motion::ENTER);
@@ -1018,6 +1026,7 @@ impl BeeperApp {
                         }
                         let Some(old) = self.thumb_order.pop_front() else { break };
                         self.thumb_drawn.remove(&old);
+                        self.shapes.remove(&old);
                         // Forgetting the request lets it load again when scrolled back to.
                         self.asked.remove(&old);
                         if let Some(image) = self.thumbs.remove(&old) {
@@ -2136,6 +2145,7 @@ impl BeeperApp {
         self.forget_stickers(cx);
         self.thumb_order.clear();
         self.thumb_drawn.clear();
+        self.shapes.clear();
         self.thumb_at.clear();
         for (_, image) in self.thumbs.drain() {
             self.released.push(image, cx);
@@ -2946,8 +2956,17 @@ impl BeeperApp {
                 let next = this.msgs[ix + 1..].iter().filter(drawn).nth(pile.len());
                 let lift = PILE_STEP * pile.len().min(2) as f32;
                 let caption_w = if pictured && !bare && !m.body.is_empty() { text_width(&m.body, window) + 2. * text_x - lift } else { 0. };
-                let framed_w = m.media.as_ref().filter(|_| pictured && !bare).map(|media| picture_size(media, room, caption_w).0 + lift + 2. * pad_x);
-                let attachment = m.media.as_ref().filter(|_| !m.deleted).map(|media| {
+                // A picture whose event gives no size or a wrong one takes its thumbnail's shape once it loads.
+                let media = m.media.as_ref().map(|media| match this.shapes.get(&m.id) {
+                    Some(&seen) if media.dims != Some(true_dims(media.dims, seen)) => {
+                        let mut shaped = media.clone();
+                        shaped.dims = Some(true_dims(media.dims, seen));
+                        std::borrow::Cow::Owned(shaped)
+                    }
+                    _ => std::borrow::Cow::Borrowed(media),
+                });
+                let framed_w = media.as_deref().filter(|_| pictured && !bare).map(|media| picture_size(media, room, caption_w).0 + lift + 2. * pad_x);
+                let attachment = media.as_deref().filter(|_| !m.deleted).map(|media| {
                     let top = this.render_media(m, media, room, caption_w, RADIUS - pad_x, window, cx);
                     if pile.is_empty() {
                         return top;
@@ -4742,6 +4761,21 @@ fn picture_size(media: &Media, room: f32, at_least: f32) -> (f32, f32) {
     fit(media.dims, max, at_least)
 }
 
+/// The size to lay a picture out by: the event's, unless the thumbnail's shape (`seen`) differs
+/// from it by more than a small thumbnail's rounding, as when a bridge sends none or the wrong one;
+/// then `seen`'s shape at the larger of the two sizes.
+fn true_dims(said: Option<(u32, u32)>, seen: (u32, u32)) -> (u32, u32) {
+    let ratio = |(w, h): (u32, u32)| w.max(1) as f32 / h.max(1) as f32;
+    match said {
+        Some(said) if (ratio(said) / ratio(seen) - 1.).abs() < 0.04 => said,
+        _ => {
+            let long = said.map_or(0, |(w, h)| w.max(h)).max(seen.0.max(seen.1)) as f32;
+            let scale = long / seen.0.max(seen.1).max(1) as f32;
+            (((seen.0 as f32 * scale).round() as u32).max(1), ((seen.1 as f32 * scale).round() as u32).max(1))
+        }
+    }
+}
+
 fn fit(dims: Option<(u32, u32)>, (max_w, max_h): (f32, f32), at_least: f32) -> (f32, f32) {
     let (w, h) = dims.map_or((max_w, max_w * 0.75), |(w, h)| (w.max(1) as f32, h.max(1) as f32));
     let scale = (max_w / w).min(max_h / h).min(1.);
@@ -5822,6 +5856,15 @@ mod tests {
         assert_eq!(super::fit(tall, (260., 320.), 100.), (w, h), "a short caption leaves it");
         assert_eq!(super::fit(tall, (260., 320.), 900.), (260., 320.), "a long one widens it to the limit, cropped");
         assert_eq!(super::fit(Some((400, 300)), (260., 320.), 200.), (260., 195.), "already at the limit");
+    }
+
+    #[test]
+    fn a_thumbnail_corrects_a_missing_or_wrong_size() {
+        let screen = (360, 800);
+        assert_eq!(super::true_dims(Some((1080, 2400)), screen), (1080, 2400), "the event's, when it agrees");
+        assert_eq!(super::true_dims(Some((1080, 2401)), (45, 100)), (1080, 2401), "a small thumbnail's rounding is not a disagreement");
+        assert_eq!(super::true_dims(None, screen), screen, "none sent");
+        assert_eq!(super::true_dims(Some((1920, 1080)), screen), (864, 1920), "a landscape size for a portrait picture");
     }
 
     // Not `super::*`: GPUI's own `test` attribute would shadow the standard one.

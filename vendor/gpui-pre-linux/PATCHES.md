@@ -20,6 +20,14 @@ app only as text and Ctrl+V pasted the path. `src/linux/wayland/clipboard.rs` `r
 `text/uri-list` first, as `ClipboardEntry::ExternalPaths`, followed by the text form for text
 fields (`read_paths`, marked `murmur patch`). Primary selection and X11 are as upstream.
 
+Copying a picture: upstream writes only text to the clipboard, so an image item reached other
+programs as nothing. Wayland: `write_to_clipboard` (`src/linux/wayland/client.rs`) offers an image
+item under its own mime type instead of the text types, and `Clipboard::send`
+(`src/linux/wayland/clipboard.rs`, helper `image_of`) sends the image's bytes for that type. X11:
+`write_to_clipboard` (`src/linux/x11/client.rs`) writes an image item with `set_image`, which
+upstream left unused and which now writes under the image's own atom, not always PNG
+(`src/linux/x11/clipboard.rs`). Marked `murmur patch`; primary selection is as upstream.
+
 Re-apply on upgrade: copy the new crate into this directory, repeat the above
 (`grep -rn "murmur patch" vendor/gpui-pre-linux`), bump the `gpui-pre-linux =` pin in the root
 Cargo.toml together with gpui-pre, or drop the vendor dir and the `[patch.crates-io]` entry once

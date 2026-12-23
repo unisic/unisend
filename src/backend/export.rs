@@ -1,4 +1,5 @@
-//! The original file of an attachment, downloaded for the viewer's Save and Share buttons.
+//! The original file of an attachment, downloaded for the viewer's Save and Share buttons and the
+//! message menu's Save and Copy image.
 
 use std::path::PathBuf;
 
@@ -14,6 +15,8 @@ use super::{Ev, Media, save_media};
 pub enum Export {
     Save,
     Share,
+    /// A picture onto the clipboard.
+    Copy,
 }
 
 /// Downloads into the media cache, one directory per event as `Cmd::Fetch` does, and says where.
