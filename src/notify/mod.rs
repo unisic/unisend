@@ -221,7 +221,7 @@ pub(crate) fn attach(window: AnyWindowHandle, app: WeakEntity<crate::ui::BeeperA
                 #[cfg(target_os = "macos")]
                 ToUi::Show(notification) => cx.show_system_notification(notification),
                 #[cfg(target_os = "macos")]
-                ToUi::Dismiss(tag) => cx.dismiss_system_notification(&tag),
+                ToUi::Dismiss(tag) => cx.dismiss_system_notification(&tag).detach(),
             });
         }
     })
