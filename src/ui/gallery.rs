@@ -546,7 +546,7 @@ impl BeeperApp {
     fn toggle_item(&mut self, id: i64, cx: &mut Context<Self>) {
         if self.gallery.selection.toggle(id) {
             #[cfg(target_os = "android")]
-            motion::haptic(gpui_mobile::packages::vibration::HapticFeedback::Selection);
+            motion::haptic(gpui_platform_android::HapticFeedback::Selection);
             cx.notify();
         }
     }
@@ -878,7 +878,7 @@ impl BeeperApp {
 
 #[cfg(target_os = "android")]
 mod store {
-    use gpui_mobile::android::jni as helpers;
+    use gpui_platform_android::android::jni as helpers;
     use jni::objects::{JByteArray, JValue};
 
     use super::{Access, Item, PAGE, parse_page};

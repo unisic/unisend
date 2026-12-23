@@ -2656,7 +2656,7 @@ impl BeeperApp {
                                 let id = room.id.clone();
                                 move |this, e: &LongPressEvent, _, cx| {
                                     #[cfg(target_os = "android")]
-                                    motion::haptic(gpui_mobile::packages::vibration::HapticFeedback::Heavy);
+                                    motion::haptic(gpui_platform_android::HapticFeedback::Heavy);
                                     // A held mouse button: the list opens where it is, as for the right button.
                                     this.open_chat_sheet(id.clone(), Some(e.start_position), false, cx);
                                 }
@@ -4138,7 +4138,7 @@ impl BeeperApp {
         if let (Some(b), Some(a)) = (before, after)
             && (b >= SWIPE_REPLY) != (a >= SWIPE_REPLY)
         {
-            motion::haptic(gpui_mobile::packages::vibration::HapticFeedback::Light);
+            motion::haptic(gpui_platform_android::HapticFeedback::Light);
         }
         if let Some(target) = reply {
             self.start_compose(Compose::Reply(target), window, cx);

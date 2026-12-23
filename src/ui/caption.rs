@@ -815,7 +815,7 @@ pub(crate) fn video_frame(_: &Path, _: u32) -> Option<Vec<u8>> {
 
 #[cfg(target_os = "android")]
 pub(crate) fn video_frame(path: &Path, max: u32) -> Option<Vec<u8>> {
-    use gpui_mobile::android::jni as helpers;
+    use gpui_platform_android::android::jni as helpers;
     use jni::objects::{JByteArray, JValue};
 
     let bytes = helpers::with_env(|env| {

@@ -298,7 +298,7 @@ pub(crate) fn sync_theme(window: Option<&mut Window>, cx: &mut App) {
         // change, so Android's night mode is asked for directly.
         #[cfg(target_os = "android")]
         ThemeChoice::System => {
-            let night = gpui_mobile::android::jni::query_night_mode_via_jni();
+            let night = gpui_platform_android::android::jni::query_night_mode_via_jni();
             Theme::change(if night { ThemeMode::Dark } else { ThemeMode::Light }, window, cx)
         }
         #[cfg(not(target_os = "android"))]
@@ -705,9 +705,9 @@ pub(crate) fn apply_palette(cx: &mut App) {
     {
         let dark = Theme::global(cx).is_dark();
         let ground = if dark { 0x000000 } else { 0xffffff };
-        gpui_mobile::set_system_chrome(&gpui_mobile::SystemChromeStyle {
+        gpui_platform_android::set_system_chrome(&gpui_platform_android::SystemChromeStyle {
             status_bar_color: Some(ground),
-            status_bar_style: if dark { gpui_mobile::StatusBarContentStyle::Light } else { gpui_mobile::StatusBarContentStyle::Dark },
+            status_bar_style: if dark { gpui_platform_android::StatusBarContentStyle::Light } else { gpui_platform_android::StatusBarContentStyle::Dark },
             navigation_bar_color: Some(ground),
         });
     }
@@ -799,7 +799,7 @@ pub fn run_desktop() {
 #[cfg(target_os = "android")]
 #[unsafe(no_mangle)]
 fn android_main(app: android_activity::AndroidApp) {
-    use gpui_mobile::android::jni;
+    use gpui_platform_android::android::jni;
     // Android can create a second instance of the activity in a process that already runs the
     // app: relaunching the task (from recents, say) starts the new one before destroying the old.
     // GPUI cannot be built twice in one process, so end it; Android then starts a fresh process
@@ -823,7 +823,7 @@ fn android_main(app: android_activity::AndroidApp) {
     }
     jni::init_platform(&app);
     let Some(platform) = jni::shared_platform() else {
-        log::error!("gpui-mobile platform unavailable");
+        log::error!("Android platform unavailable");
         return;
     };
     // Blocks on the Android event loop; the closure runs once the native window exists.
@@ -846,11 +846,11 @@ pub(crate) enum Keyboard {
 
 pub(crate) fn show_keyboard(kind: Keyboard) {
     #[cfg(target_os = "android")]
-    gpui_mobile::show_keyboard_with_type(match kind {
-        Keyboard::Text => gpui_mobile::KeyboardType::Default,
-        Keyboard::Email => gpui_mobile::KeyboardType::EmailAddress,
-        Keyboard::Key => gpui_mobile::KeyboardType::URL,
-        Keyboard::Number => gpui_mobile::KeyboardType::NumberPad,
+    gpui_platform_android::show_keyboard_with_type(match kind {
+        Keyboard::Text => gpui_platform_android::KeyboardType::Default,
+        Keyboard::Email => gpui_platform_android::KeyboardType::EmailAddress,
+        Keyboard::Key => gpui_platform_android::KeyboardType::URL,
+        Keyboard::Number => gpui_platform_android::KeyboardType::NumberPad,
     });
     #[cfg(not(target_os = "android"))]
     let _ = kind;
@@ -996,8 +996,7 @@ pub(crate) fn pick_file(cx: &mut gpui::App) -> gpui::Task<Option<PathBuf>> {
     // The picker blocks its caller until the user is done, so it runs off the UI thread.
     #[cfg(target_os = "android")]
     cx.background_spawn(async {
-        let picked = gpui_mobile::packages::file_selector::open_file(&Default::default());
-        let uri = picked.map_err(|e| log::warn!("file picker: {e}")).ok()??.path;
+        let uri = android_files::pick().map_err(|e| log::warn!("file picker: {e}")).ok()??;
         let copied = android_files::copy_to_cache(&uri);
         copied.map_err(|e| log::warn!("picked file: {e}")).ok()?.map(PathBuf::from)
     })
@@ -1297,7 +1296,7 @@ pub(crate) fn java_error(env: &jni::Env<'_>, e: jni::errors::Error) -> String {
 /// Calls into `dev.gpui.beeper.Lang`: the app's language as Android keeps it.
 #[cfg(target_os = "android")]
 mod android_lang {
-    use gpui_mobile::android::jni as helpers;
+    use gpui_platform_android::android::jni as helpers;
     use jni::objects::JValue;
 
     const CLASS: &str = "dev.gpui.beeper.Lang";
@@ -1335,7 +1334,7 @@ mod android_lang {
 /// Calls into `dev.gpui.beeper.Files`, this app's Java helper.
 #[cfg(target_os = "android")]
 mod android_files {
-    use gpui_mobile::android::jni as helpers;
+    use gpui_platform_android::android::jni as helpers;
     use jni::objects::JValue;
 
     const CLASS: &str = "dev.gpui.beeper.Files";
@@ -1538,6 +1537,26 @@ mod android_files {
         })
     }
 
+    /// Asks the system's document picker for one file; its content URI, or `None` when canceled.
+    /// Blocks until the user is done.
+    pub fn pick() -> Result<Option<String>, String> {
+        helpers::with_env(|env| {
+            let activity = helpers::activity(env)?;
+            let class = helpers::find_app_class(env, "dev.gpui.mobile.GpuiFilePicker")?;
+            let any = env.new_string("*/*").map_err(|e| e.to_string())?;
+            let uri = env
+                .call_static_method(
+                    &class,
+                    jni::jni_str!("openFile"),
+                    jni::jni_sig!("(Landroid/app/Activity;Ljava/lang/String;)Ljava/lang/String;"),
+                    &[JValue::Object(&activity), JValue::Object(&any)],
+                )
+                .and_then(|v| v.l())
+                .map_err(|e| crate::java_error(env, e))?;
+            Ok((!uri.is_null()).then(|| helpers::get_string(env, &uri)))
+        })
+    }
+
     pub fn copy_to_cache(uri: &str) -> Result<Option<String>, String> {
         helpers::with_env(|env| {
             let activity = helpers::activity(env)?;
@@ -1559,14 +1578,14 @@ mod android_files {
 
 pub(crate) fn hide_keyboard() {
     #[cfg(target_os = "android")]
-    gpui_mobile::hide_keyboard();
+    gpui_platform_android::hide_keyboard();
 }
 
 /// Top and bottom space taken by system bars and the soft keyboard, in logical px.
 pub(crate) fn insets() -> (f32, f32) {
     #[cfg(target_os = "android")]
     {
-        let safe = gpui_mobile::android::jni::platform()
+        let safe = gpui_platform_android::android::jni::platform()
             .and_then(|p| p.primary_window())
             .map(|w| w.safe_area_insets_logical());
         let (top, bottom) = safe.map_or((0., 0.), |s| (s.top, s.bottom));
@@ -1673,7 +1692,7 @@ mod live_insets {
 
     pub(super) fn bottom() -> Option<f32> {
         let px = BOTTOM.load(Ordering::Relaxed);
-        let scale = gpui_mobile::android::jni::platform()?.primary_window()?.scale_factor();
+        let scale = gpui_platform_android::android::jni::platform()?.primary_window()?.scale_factor();
         (px >= 0 && scale > 0.).then(|| px as f32 / scale)
     }
 
@@ -1709,7 +1728,7 @@ mod live_insets {
 mod from_java {
     use std::ffi::c_void;
 
-    use gpui_mobile::android::jni::{get_string, with_env};
+    use gpui_platform_android::android::jni::{get_string, with_env};
     use jni::objects::JObject;
 
     fn text(env: &mut jni::Env<'_>, raw: *mut c_void) -> String {
@@ -1752,6 +1771,38 @@ mod from_java {
 mod tests {
     use super::Assets;
     use gpui::AssetSource as _;
+
+    /// `KeyBinding::new` panics at startup on a keystroke GPUI cannot parse, such as the
+    /// `secondary-` alias, which only `KeyBinding::load` resolves. Every literal one must parse.
+    #[test]
+    fn every_static_key_binding_parses() {
+        fn walk(dir: &std::path::Path, found: &mut Vec<(String, String)>) {
+            for entry in std::fs::read_dir(dir).unwrap() {
+                let path = entry.unwrap().path();
+                if path.is_dir() {
+                    walk(&path, found);
+                } else if path.extension().is_some_and(|e| e == "rs") {
+                    let text = std::fs::read_to_string(&path).unwrap();
+                    for (at, _) in text.match_indices("KeyBinding::new(") {
+                        let rest = text[at + "KeyBinding::new(".len()..].trim_start();
+                        if let Some(literal) = rest.strip_prefix('"').and_then(|r| r.split_once('"')).map(|(s, _)| s) {
+                            found.push((path.display().to_string(), literal.to_owned()));
+                        }
+                    }
+                }
+            }
+        }
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        let mut found = Vec::new();
+        walk(&root.join("src"), &mut found);
+        walk(&root.join("components"), &mut found);
+        assert!(found.len() > 100, "found {} bindings", found.len());
+        for (file, keys) in found {
+            for key in keys.split_whitespace() {
+                gpui::Keystroke::parse(Box::leak(key.to_owned().into_boxed_str())).unwrap_or_else(|e| panic!("{file}: {e:?}"));
+            }
+        }
+    }
 
     #[test]
     fn a_taken_name_in_the_downloads_folder_gets_a_number() {

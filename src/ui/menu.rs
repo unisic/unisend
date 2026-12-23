@@ -438,7 +438,7 @@ impl BeeperApp {
         let now = Instant::now();
         #[cfg(target_os = "android")]
         if kind == MenuKind::Touch {
-            super::motion::haptic(gpui_mobile::packages::vibration::HapticFeedback::Medium);
+            super::motion::haptic(gpui_platform_android::HapticFeedback::Medium);
         }
         self.menu = Some(MessageMenu {
             id,
@@ -511,7 +511,7 @@ impl BeeperApp {
             m.pick = pick;
             #[cfg(target_os = "android")]
             if pick.is_some() {
-                super::motion::haptic(gpui_mobile::packages::vibration::HapticFeedback::Selection);
+                super::motion::haptic(gpui_platform_android::HapticFeedback::Selection);
             }
             cx.notify();
         }
@@ -520,7 +520,7 @@ impl BeeperApp {
             (m.scrub_prev, m.scrub, m.scrub_at) = (m.scrub, slot, Instant::now());
             #[cfg(target_os = "android")]
             if slot.is_some() {
-                super::motion::haptic(gpui_mobile::packages::vibration::HapticFeedback::Selection);
+                super::motion::haptic(gpui_platform_android::HapticFeedback::Selection);
             }
             cx.notify();
         }

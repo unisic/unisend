@@ -265,7 +265,7 @@ mod android {
 
     use component::input::{InputEvent, InputState, TextareaState};
     use gpui::{AnyEntity, AnyWeakEntity, App, Context, EntityInputHandler, Focusable as _, Window};
-    use gpui_mobile::android::jni::{activity, get_string, with_env};
+    use gpui_platform_android::android::jni::{activity, get_string, with_env};
     use jni::objects::{JIntArray, JObject, JValue};
     use tokio::sync::mpsc;
 

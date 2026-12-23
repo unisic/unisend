@@ -110,7 +110,7 @@ fn mvhd(moov: &[u8]) -> anyhow::Result<f64> {
 
 #[cfg(target_os = "android")]
 fn cut(path: &Path, [from, to]: [f64; 2], out: &Path) -> anyhow::Result<()> {
-    use gpui_mobile::android::jni as helpers;
+    use gpui_platform_android::android::jni as helpers;
     use jni::objects::JValue;
 
     let done = helpers::with_env(|env| {

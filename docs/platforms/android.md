@@ -31,7 +31,8 @@ and small static helpers through which Rust reaches the rest of the Android API.
 - Start: Android loads the cdylib `libbeeper_gpui.so` and calls `android_main` (`src/lib.rs`).
   `src/main.rs` is unused here.
 - Rust calls Java: a module under `#[cfg(target_os = "android")]` names its class in `const CLASS`
-  and calls its static methods through `gpui_mobile::android::jni` (`with_env`, `find_app_class`).
+  and calls its static methods through `gpui_platform_android::android::jni` (`with_env`,
+  `find_app_class`), the fork's Android layer.
   Copy `android_lang` in `src/lib.rs`.
 - Java calls Rust: a `native` method is the Rust function
   `Java_dev_gpui_<package>_<Class>_<method>`. List them with `rg 'fn Java_' src`.

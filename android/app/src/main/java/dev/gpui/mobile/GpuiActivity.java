@@ -226,13 +226,6 @@ public class GpuiActivity extends GpuiInputActivity {
         }
     }
 
-    @Override
-    protected void onDestroy() {
-        // Release media session when activity is destroyed.
-        GpuiMediaSession.release();
-        super.onDestroy();
-    }
-
     /**
      * Handle new intents delivered to this singleTask activity.
      *

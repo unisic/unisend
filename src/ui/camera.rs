@@ -57,7 +57,7 @@ impl BeeperApp {
 
 #[cfg(target_os = "android")]
 fn take(video: bool) -> Option<PathBuf> {
-    use gpui_mobile::android::jni as helpers;
+    use gpui_platform_android::android::jni as helpers;
     use jni::objects::JValue;
 
     let taken = helpers::with_env(|env| {

@@ -119,7 +119,7 @@ fn warn_once(once: &AtomicBool, what: &str, e: &str) {
 mod jni_calls {
     use std::sync::atomic::AtomicBool;
 
-    use gpui_mobile::android::jni as helpers;
+    use gpui_platform_android::android::jni as helpers;
     use jni::objects::JValue;
 
     use super::{Confirm, LockMode, warn_once};

@@ -327,7 +327,7 @@ impl BeeperApp {
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.sticker_pops[i] = this.sticker_pops[i].wrapping_add(1);
                         #[cfg(target_os = "android")]
-                        motion::haptic(gpui_mobile::packages::vibration::HapticFeedback::Light);
+                        motion::haptic(gpui_platform_android::HapticFeedback::Light);
                         cx.notify();
                     }))
                     .child(face),

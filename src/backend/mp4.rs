@@ -50,7 +50,7 @@ fn quiet(cmd: &mut Command) -> std::io::Result<std::process::ExitStatus> {
 /// Makes `source` into the MP4 `out` with the phone's codecs, blocking.
 #[cfg(target_os = "android")]
 pub fn convert(source: &Path, out: &Path) -> Result<()> {
-    use gpui_mobile::android::jni as helpers;
+    use gpui_platform_android::android::jni as helpers;
     use jni::objects::JValue;
 
     let done = helpers::with_env(|env| {

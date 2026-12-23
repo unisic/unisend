@@ -133,7 +133,7 @@ pub(crate) fn publish(chats: &[(String, String, Option<PathBuf>)]) {
 /// Calls into `dev.gpui.beeper.Share`.
 #[cfg(target_os = "android")]
 mod jni {
-    use gpui_mobile::android::jni as helpers;
+    use gpui_platform_android::android::jni as helpers;
     use jni::objects::JValue;
 
     const CLASS: &str = "dev.gpui.beeper.Share";

@@ -51,7 +51,7 @@ pub(super) fn play(path: &Path, media: &Media) -> bool {
 
 #[cfg(target_os = "android")]
 fn player(path: &str, mime: &str, looped: bool) -> Result<bool, String> {
-    use gpui_mobile::android::jni as helpers;
+    use gpui_platform_android::android::jni as helpers;
     use jni::objects::JValue;
 
     helpers::with_env(|env| {

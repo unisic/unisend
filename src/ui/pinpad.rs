@@ -209,7 +209,7 @@ impl BeeperApp {
                 self.pad.entry.push(d);
                 self.pad.note = None;
                 #[cfg(target_os = "android")]
-                motion::haptic(gpui_mobile::packages::vibration::HapticFeedback::Selection);
+                motion::haptic(gpui_platform_android::HapticFeedback::Selection);
             }
             Key::Digit(_) => {}
             Key::Back => {
@@ -297,7 +297,7 @@ impl BeeperApp {
     fn wrong(&mut self) {
         self.pad.shake = Some(Instant::now());
         #[cfg(target_os = "android")]
-        motion::haptic(gpui_mobile::packages::vibration::HapticFeedback::Heavy);
+        motion::haptic(gpui_platform_android::HapticFeedback::Heavy);
     }
 
     /// The wait left from the file, once per screen: killing the app does not end it.

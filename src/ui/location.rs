@@ -297,7 +297,7 @@ impl BeeperApp {
 mod store {
     use std::time::Duration;
 
-    use gpui_mobile::android::jni as helpers;
+    use gpui_platform_android::android::jni as helpers;
     use jni::objects::JValue;
 
     const CLASS: &str = "dev.gpui.beeper.Where";

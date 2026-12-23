@@ -47,7 +47,7 @@ pub(super) fn frames(path: &Path, plan: Plan) -> Vec<RgbaImage> {
 
 #[cfg(target_os = "android")]
 fn grab(path: &Path, plan: Plan) -> Result<Vec<u8>, String> {
-    use gpui_mobile::android::jni as helpers;
+    use gpui_platform_android::android::jni as helpers;
     use jni::objects::{JByteArray, JValue};
 
     let int = |n: u32| i32::try_from(n).map_err(|e| e.to_string());

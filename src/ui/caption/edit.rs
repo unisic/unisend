@@ -233,7 +233,7 @@ fn face_strokes(found: &[f32], w: f32, h: f32) -> Vec<Stroke> {
 /// Android's own detector.
 #[cfg(target_os = "android")]
 fn find_faces(base: &RgbImage) -> anyhow::Result<Vec<Stroke>> {
-    use gpui_mobile::android::jni as helpers;
+    use gpui_platform_android::android::jni as helpers;
     use jni::objects::{JFloatArray, JValue};
 
     // The detector wants RGB 565 at an even width.

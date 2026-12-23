@@ -317,7 +317,7 @@ pub fn keystore() -> Option<&'static dyn Keystore> {
 /// Calls into `dev.gpui.beeper.DataKey`.
 #[cfg(target_os = "android")]
 mod android {
-    use gpui_mobile::android::jni as helpers;
+    use gpui_platform_android::android::jni as helpers;
     use jni::objects::{JByteArray, JValue};
     use zeroize::Zeroizing;
 

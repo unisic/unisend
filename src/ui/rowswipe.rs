@@ -232,7 +232,7 @@ impl BeeperApp {
         if let (Some(b), Some(a)) = (before, after)
             && (b.abs() >= arm(width)) != (a.abs() >= arm(width))
         {
-            motion::haptic(gpui_mobile::packages::vibration::HapticFeedback::Light);
+            motion::haptic(gpui_platform_android::HapticFeedback::Light);
         }
         if let Some(r) = released {
             self.row_released(r, width, cx);

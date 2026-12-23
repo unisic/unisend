@@ -116,10 +116,8 @@ pub(crate) const RELEASE: Spring = Spring::new(Duration::from_millis(300)).with_
 pub(crate) const LEVEL: Spring = Spring::new(Duration::from_millis(200)).with_epsilon(0.005);
 
 #[cfg(target_os = "android")]
-pub(crate) fn haptic(feedback: gpui_mobile::packages::vibration::HapticFeedback) {
-    if let Err(e) = gpui_mobile::packages::vibration::haptic_feedback(feedback) {
-        log::debug!("haptic: {e}");
-    }
+pub(crate) fn haptic(feedback: gpui_platform_android::HapticFeedback) {
+    gpui_platform_android::haptic_feedback(feedback);
 }
 
 /// Follows Android's "Remove animations" (animator duration scale 0), and on the desktops re-reads
@@ -137,7 +135,7 @@ pub(crate) fn follow_system(cx: &mut App) {
 
 #[cfg(target_os = "android")]
 fn animations_off() -> Result<bool, String> {
-    use gpui_mobile::android::jni as helpers;
+    use gpui_platform_android::android::jni as helpers;
     use jni::objects::JValue;
     helpers::with_env(|env| {
         let activity = helpers::activity(env)?;

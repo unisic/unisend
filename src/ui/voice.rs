@@ -210,7 +210,7 @@ impl BeeperApp {
             return self.ask_mic(cx);
         }
         #[cfg(target_os = "android")]
-        motion::haptic(gpui_mobile::packages::vibration::HapticFeedback::Medium);
+        motion::haptic(gpui_platform_android::HapticFeedback::Medium);
         self.stop_player();
         self.voice.epoch += 1;
         let epoch = self.voice.epoch;
@@ -274,11 +274,11 @@ impl BeeperApp {
         if -rec.drag.0 >= CANCEL_X {
             self.cancel_recording(cx);
             #[cfg(target_os = "android")]
-            motion::haptic(gpui_mobile::packages::vibration::HapticFeedback::Medium);
+            motion::haptic(gpui_platform_android::HapticFeedback::Medium);
         } else if -rec.drag.1 >= LOCK_Y {
             (rec.state, rec.drag) = (RecState::Locked, (0., 0.));
             #[cfg(target_os = "android")]
-            motion::haptic(gpui_mobile::packages::vibration::HapticFeedback::Medium);
+            motion::haptic(gpui_platform_android::HapticFeedback::Medium);
         }
         cx.notify();
     }
@@ -989,7 +989,7 @@ mod native {
     use std::path::{Path, PathBuf};
     use std::time::Duration;
 
-    use gpui_mobile::android::jni as helpers;
+    use gpui_platform_android::android::jni as helpers;
     use jni::objects::{JClass, JObject, JValue};
     use jni::{jni_sig, jni_str};
 

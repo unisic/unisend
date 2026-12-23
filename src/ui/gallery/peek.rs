@@ -142,7 +142,7 @@ impl BeeperApp {
         let early = self.gallery.early.take_if(|e| e.id == id);
         self.drop_early(cx);
         #[cfg(target_os = "android")]
-        motion::haptic(gpui_mobile::packages::vibration::HapticFeedback::Light);
+        motion::haptic(gpui_platform_android::HapticFeedback::Light);
         let now = Instant::now();
         let mut peek = Peek { id, cell, dims, opened: now, closing: None, from: cell, since: now, drawn: cell, ticket: None, full: None };
         // A read still running for the press lands in the peek.

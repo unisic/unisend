@@ -15,6 +15,6 @@ impl BeeperApp {
         }
         self.toggle_reaction(id, &like, cx);
         #[cfg(target_os = "android")]
-        motion::haptic(gpui_mobile::packages::vibration::HapticFeedback::Light);
+        motion::haptic(gpui_platform_android::HapticFeedback::Light);
     }
 }

@@ -124,7 +124,7 @@ pub(super) fn network() -> Net {
 
 #[cfg(target_os = "android")]
 mod android {
-    use gpui_mobile::android::jni as helpers;
+    use gpui_platform_android::android::jni as helpers;
     use jni::objects::JValue;
 
     pub(super) fn kind() -> Option<i32> {

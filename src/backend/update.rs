@@ -268,7 +268,7 @@ mod java {
     use std::ffi::c_void;
     use std::path::Path;
 
-    use gpui_mobile::android::jni as helpers;
+    use gpui_platform_android::android::jni as helpers;
     use jni::objects::{JObject, JValue};
 
     const CLASS: &str = "dev.gpui.beeper.Update";
