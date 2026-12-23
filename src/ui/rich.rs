@@ -76,7 +76,7 @@ fn one(m: &Msg, block: &Block, look: Look, n: &mut usize) -> AnyElement {
             .font_family(MONO)
             .text_size(fs(14.))
             .line_height(fs(20.))
-            .child(StyledText::new(code.clone()))
+            .child(linked(format!("{}-rich-{n}", m.id), look.order + *n as u64, code.clone().into(), StyledText::new(code.clone()), Vec::new(), Vec::new()))
             .into_any_element(),
         Block::List { start, items } => v_flex()
             .min_w_0()
@@ -228,7 +228,13 @@ pub(super) fn linked(id: String, order: u64, text: SharedString, styled: StyledT
 thread_local! {
     static ON_TEXT: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     static LAST_ON_TEXT: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    /// Where a plain left press on a message's text landed, while the pointer has not left it.
+    static PRESS: std::cell::Cell<Option<Point<Pixels>>> = const { std::cell::Cell::new(None) };
 }
+
+/// How far a held mouse moves from its press before it selects: a click's own jitter is not a drag.
+/// Windows' drag rectangle (SM_CXDRAG) is as wide.
+const DRAG_SLOP: Pixels = px(4.);
 
 /// Whether the press being dispatched landed on a message's text; the window's root reads it once.
 pub(super) fn press_on_text() -> bool {
@@ -237,16 +243,34 @@ pub(super) fn press_on_text() -> bool {
     on
 }
 
-/// Ends a mouse selection whose release never reached the selection layer (a click handler that
-/// stops it), so the pointer moving with no button held does not go on selecting. One state lookup
-/// per mouse move while drawn; desktop only, where a mouse selects.
+/// The mouse's side of selecting, desktop only. A press on text selects nothing until the pointer
+/// moves `DRAG_SLOP` away from it: until then its moves never reach the selection layer, so a click
+/// that shakes a pixel across a letter's middle or a line's edge is still only a click. And a
+/// selection whose release never reached the layer (a click handler that stops it) ends when the
+/// pointer moves with no button held, so it does not go on selecting. One state lookup per mouse
+/// move while drawn.
 pub(super) fn end_released_selection() -> impl IntoElement {
     canvas(
         |_, _, _| {},
         |_, _, window, _| {
+            window.on_mouse_event(|_: &MouseDownEvent, phase, _, _| {
+                if phase.capture() {
+                    PRESS.set(None);
+                }
+            });
             window.on_mouse_event(|e: &MouseMoveEvent, phase, window, cx| {
-                if phase.capture() && e.pressed_button != Some(MouseButton::Left) {
+                if !phase.capture() {
+                    return;
+                }
+                if e.pressed_button != Some(MouseButton::Left) {
+                    PRESS.set(None);
                     base::TextSelection::end(window, cx);
+                } else if let Some(at) = PRESS.get() {
+                    if (e.position.x - at.x).abs() <= DRAG_SLOP && (e.position.y - at.y).abs() <= DRAG_SLOP {
+                        cx.stop_propagation();
+                    } else {
+                        PRESS.set(None);
+                    }
                 }
             });
         },
@@ -332,9 +356,13 @@ impl Element for Body {
                 window.refresh();
             }
             let hit = hitbox.clone();
-            window.on_mouse_event(move |_: &MouseDownEvent, phase, window, _| {
-                if phase.bubble() && hit.is_hovered(window) {
+            window.on_mouse_event(move |e: &MouseDownEvent, phase, window, _| {
+                // The right button opens the menu; marking it would let the next left press select
+                // from wherever it lands.
+                if phase.bubble() && e.button == MouseButton::Left && hit.is_hovered(window) {
                     ON_TEXT.set(true);
+                    // A double click selects a word and a shift click extends at once, as before.
+                    PRESS.set((e.click_count == 1 && !e.modifiers.shift).then_some(e.position));
                 }
             });
             let color = window.text_style().color.opacity(0.28);
