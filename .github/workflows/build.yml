@@ -169,12 +169,11 @@ jobs:
             target
           key: android-${{ hashFiles('Cargo.lock') }}
           restore-keys: android-
-      # Same steps as the local build script: cargo-ndk for arm64, drop gpui-mobile's own .so, then Gradle.
+      # Same steps as the local build script: cargo-ndk for arm64, then Gradle.
       - run: |
           command -v cargo-ndk || cargo install cargo-ndk --version 4.1.2 --locked
           export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/$NDK_VERSION"
           cargo ndk -t arm64-v8a -P 26 -o android/app/src/main/jniLibs build --release --lib --locked
-          rm -f android/app/src/main/jniLibs/arm64-v8a/libgpui_mobile.so
           cd android && ./gradlew --no-daemon assembleDebug
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -184,7 +183,7 @@ jobs:
   ios-check:
     name: iOS compile check (expected to fail, no iOS port yet)
     runs-on: macos-15
-    # The app has no iOS entry point and depends on gpui-mobile only for Android, so this
+    # The app has no iOS entry point and the GPUI fork has no iOS back end yet, so this
     # reports how far the library gets; it never blocks the release jobs.
     continue-on-error: true
     steps:
