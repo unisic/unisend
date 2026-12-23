@@ -232,7 +232,7 @@ pub(super) fn resolve_icon_image(
         IconSource::Path(path) => path,
         IconSource::Data(bytes) => {
             return Some(Arc::new(Image::from_bytes(
-                ImageFormat::Svg,
+                ImageFormat::SVG,
                 bytes.to_vec(),
             )));
         }
@@ -263,14 +263,14 @@ fn image_format(path: &str, bytes: &[u8]) -> Option<ImageFormat> {
         .and_then(|extension| extension.to_str())
     {
         let format = match extension.to_ascii_lowercase().as_str() {
-            "png" => ImageFormat::Png,
-            "jpg" | "jpeg" => ImageFormat::Jpeg,
-            "webp" => ImageFormat::Webp,
-            "gif" => ImageFormat::Gif,
-            "svg" => ImageFormat::Svg,
-            "bmp" => ImageFormat::Bmp,
-            "tif" | "tiff" => ImageFormat::Tiff,
-            "ico" => ImageFormat::Ico,
+            "png" => ImageFormat::PNG,
+            "jpg" | "jpeg" => ImageFormat::JPEG,
+            "webp" => ImageFormat::WEBP,
+            "gif" => ImageFormat::GIF,
+            "svg" => ImageFormat::SVG,
+            "bmp" => ImageFormat::BMP,
+            "tif" | "tiff" => ImageFormat::TIFF,
+            "ico" => ImageFormat::ICO,
             "pbm" | "pgm" | "ppm" | "pnm" => ImageFormat::Pnm,
             _ => return None,
         };
@@ -284,21 +284,21 @@ fn image_format(path: &str, bytes: &[u8]) -> Option<ImageFormat> {
 fn image_format_from_bytes(bytes: &[u8]) -> Option<ImageFormat> {
     let bytes = bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(bytes);
     if bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
-        Some(ImageFormat::Png)
+        Some(ImageFormat::PNG)
     } else if bytes.starts_with(b"\xff\xd8\xff") {
-        Some(ImageFormat::Jpeg)
+        Some(ImageFormat::JPEG)
     } else if bytes.starts_with(b"GIF87a") || bytes.starts_with(b"GIF89a") {
-        Some(ImageFormat::Gif)
+        Some(ImageFormat::GIF)
     } else if bytes.starts_with(b"BM") {
-        Some(ImageFormat::Bmp)
+        Some(ImageFormat::BMP)
     } else if bytes.starts_with(b"RIFF") && bytes.get(8..12) == Some(b"WEBP") {
-        Some(ImageFormat::Webp)
+        Some(ImageFormat::WEBP)
     } else if bytes.starts_with(b"II*\0") || bytes.starts_with(b"MM\0*") {
-        Some(ImageFormat::Tiff)
+        Some(ImageFormat::TIFF)
     } else if bytes.starts_with(b"\0\0\x01\0") || bytes.starts_with(b"\0\0\x02\0") {
-        Some(ImageFormat::Ico)
+        Some(ImageFormat::ICO)
     } else if is_svg_bytes(bytes) {
-        Some(ImageFormat::Svg)
+        Some(ImageFormat::SVG)
     } else if matches!(
         bytes.get(0..2),
         Some(b"P1" | b"P2" | b"P3" | b"P4" | b"P5" | b"P6")
@@ -467,7 +467,7 @@ mod tests {
             let image = resolve_icon_image(&icon, &gpui_kit_assets::Assets)
                 .expect("icon asset should resolve");
 
-            assert_eq!(image.format, ImageFormat::Svg);
+            assert_eq!(image.format, ImageFormat::SVG);
             assert!(!image.bytes.is_empty());
         }
 
@@ -505,7 +505,7 @@ mod tests {
             let icon = Icon::default().path("icons/previous.png").data(FILE_SVG);
             let image = resolve_icon_image(&icon.clone(), &TestAssetSource(None))
                 .expect("SVG data should resolve without an asset source");
-            assert_eq!(image.format, ImageFormat::Svg);
+            assert_eq!(image.format, ImageFormat::SVG);
             assert_eq!(image.bytes, FILE_SVG);
 
             let icon = icon.path("icons/replacement.svg");

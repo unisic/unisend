@@ -332,7 +332,7 @@ unsafe fn load_hbitmap(
         return None;
     }
 
-    if image.format == ImageFormat::Svg {
+    if image.format == ImageFormat::SVG {
         return unsafe { rasterize_svg(&image.bytes, image_px) };
     }
 

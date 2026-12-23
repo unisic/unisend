@@ -1706,7 +1706,7 @@ pub(super) fn row(label: &str, detail: &str, cx: &App) -> Div {
 
 /// The code as a picture: 8 pixels a module, with the 4-module margin scanners expect.
 pub(super) fn qr_image(data: &str) -> Option<Arc<Image>> {
-    Some(Arc::new(Image::from_bytes(ImageFormat::Png, qr_png(data)?)))
+    Some(Arc::new(Image::from_bytes(ImageFormat::PNG, qr_png(data)?)))
 }
 
 pub(super) fn qr_png(data: &str) -> Option<Vec<u8>> {

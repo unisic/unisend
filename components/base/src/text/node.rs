@@ -2700,7 +2700,7 @@ impl BlockNode {
                                 .when(checked, |this| {
                                     this.bg(style.foreground()).child(
                                         img(Arc::new(Image::from_bytes(
-                                            ImageFormat::Svg,
+                                            ImageFormat::SVG,
                                             check_svg.to_vec(),
                                         )))
                                         .size(rems(0.625)),
@@ -3421,7 +3421,7 @@ mod tests {
                     Some(
                         InlineElement::new(
                             gpui::img(Arc::new(Image::from_bytes(
-                                ImageFormat::Svg,
+                                ImageFormat::SVG,
                                 b"<svg/>".to_vec(),
                             )))
                             .w(px(
@@ -4000,7 +4000,7 @@ mod tests {
         let ImageSource::Image(first) = node.source() else {
             panic!("expected an embedded image");
         };
-        assert_eq!(first.format(), ImageFormat::Png);
+        assert_eq!(first.format(), ImageFormat::PNG);
         assert_eq!(first.bytes(), b"\x89PNG\r\n\x1a\n");
         let ImageSource::Image(second) = node.source() else {
             panic!("expected an embedded image");

@@ -12,7 +12,7 @@
 //! external changes, or use [`TestAppContextExt::wait_for`] for asynchronous UI.
 use gpui::{
     AnyWindowHandle, App, AppContext, ElementId, InputEvent, Keystroke, MouseButton,
-    MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, ScrollDelta, ScrollWheelEvent,
+    MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, ScrollDelta, ScrollEvent,
     TestAppContext, Window, point, px,
 };
 use std::time::Duration;
@@ -177,7 +177,7 @@ fn scroll_target(
     let position = target_position(window, scope, &id, None);
     move_pointer(window, position, None, cx);
     window.dispatch_event(
-        ScrollWheelEvent {
+        ScrollEvent {
             position,
             delta,
             ..Default::default()

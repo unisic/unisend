@@ -301,14 +301,6 @@ impl Body {
     }
 }
 
-impl IntoElement for Body {
-    type Element = Self;
-
-    fn into_element(self) -> Self {
-        self
-    }
-}
-
 impl Element for Body {
     /// `None` on a phone, where a long press on a bubble is its menu and "Select text" selects.
     type RequestLayoutState = Option<base::TextSelectionHandle>;

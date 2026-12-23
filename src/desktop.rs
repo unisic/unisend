@@ -97,11 +97,13 @@ pub(crate) fn show(cx: &mut App) {
     }
     let Some(Main { app, bounds }) = cx.try_global::<Main>() else { return };
     let (app, bounds) = (app.clone(), *bounds);
-    match gpui_kit::open_window(crate::window_options(bounds), cx, |_, _| app) {
-        Ok((window, _)) => {
+    let open = gpui_kit::open_window(crate::window_options(bounds), cx, |_, _| app);
+    cx.spawn(async move |cx| match open.await {
+        Ok((window, _)) => cx.update(|cx| {
             watch(window, cx);
             let _ = window.update(cx, |_, window, _| window.activate_window());
-        }
+        }),
         Err(e) => log::error!("open window: {e:#}"),
-    }
+    })
+    .detach();
 }

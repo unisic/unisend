@@ -816,7 +816,7 @@ impl BeeperApp {
                     let done = copying.await;
                     let _ = this.update(cx, |this, cx| match done {
                         Ok(png) => {
-                            cx.write_to_clipboard(ClipboardItem::new_image(&Image::from_bytes(ImageFormat::Png, png)));
+                            cx.write_to_clipboard(ClipboardItem::new_image(&Image::from_bytes(ImageFormat::PNG, png)));
                             this.note(t!("Image copied"), true, cx);
                         }
                         Err(e) => {
@@ -871,12 +871,12 @@ impl BeeperApp {
         .detach();
     }
 
-    fn viewer_wheel(&mut self, e: &ScrollWheelEvent, cx: &mut Context<Self>) {
+    fn viewer_wheel(&mut self, e: &ScrollEvent, cx: &mut Context<Self>) {
         if self.zoom.pinching {
             return;
         }
         let reduce = cx.reduce_motion();
-        let delta = e.delta.pixel_delta(px(20.));
+        let delta = e.delta.pixel_delta(px(20.), Size::default());
         let (dx, dy) = (f32::from(delta.x), f32::from(delta.y));
         if e.modifiers.control || e.modifiers.platform {
             self.zoom.zoom_by(e.position, (dy * WHEEL_ZOOM).exp(), reduce);
@@ -1380,7 +1380,7 @@ impl BeeperApp {
                 .occlude()
                 .when(live, |el| {
                     el.on_click(cx.listener(|this, e: &ClickEvent, _, cx| this.viewer_tap(e.position(), cx)))
-                        .on_scroll_wheel(cx.listener(|this, e: &ScrollWheelEvent, _, cx| this.viewer_wheel(e, cx)))
+                        .on_scroll(cx.listener(|this, e: &ScrollEvent, _, cx| this.viewer_wheel(e, cx)))
                         .on_pinch(cx.listener(|this, e: &PinchEvent, _, cx| this.viewer_pinch(e, cx)))
                         .on_mouse_down(MouseButton::Left, cx.listener(|this, e: &MouseDownEvent, _, _| {
                             this.zoom.mouse = Some(e.position);
@@ -1402,7 +1402,7 @@ impl BeeperApp {
 /// A picture file as PNG, the one image type every program pastes. Only the first frame of a GIF.
 fn as_png(path: &std::path::Path) -> anyhow::Result<Vec<u8>> {
     let bytes = std::fs::read(path)?;
-    if image_format(&bytes) == Some(ImageFormat::Png) {
+    if image_format(&bytes) == Some(ImageFormat::PNG) {
         return Ok(bytes);
     }
     let mut out = Cursor::new(Vec::new());

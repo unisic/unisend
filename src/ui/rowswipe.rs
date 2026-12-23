@@ -200,7 +200,7 @@ impl BeeperApp {
         if w < NARROW { w - Self::upright_rail(window) } else { LIST_W }
     }
 
-    pub(super) fn row_pan(&mut self, id: &OwnedRoomId, event: &ScrollWheelEvent, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn row_pan(&mut self, id: &OwnedRoomId, event: &ScrollEvent, window: &mut Window, cx: &mut Context<Self>) {
         let Some(room) = self.rooms.iter().find(|r| r.id == *id) else { return };
         // A forum's row stands for many topics; a swipe acts on one chat.
         let forum_row = room.forum.as_ref().is_some_and(|f| self.forum_rows.contains_key(f));
@@ -209,7 +209,7 @@ impl BeeperApp {
         }
         let allowed = (resolve(self.settings.swipe_left, room).is_some(), resolve(self.settings.swipe_right, room).is_some());
         let width = Self::row_width(window);
-        let delta = event.delta.pixel_delta(px(20.));
+        let delta = event.delta.pixel_delta(px(20.), Size::default());
         let following = |pan: &Option<Pan<OwnedRoomId>>| pan.as_ref().filter(|p| p.lock == Some(true)).map(|p| p.dx);
         let before = following(&self.rows.pan);
         let now = Instant::now();

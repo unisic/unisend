@@ -149,7 +149,7 @@ fn draw_label(text_system: &TextSystem, picture: &mut RgbImage, shaped: &Shaped,
         if bounds.size.width.0 <= 0 || bounds.size.height.0 <= 0 {
             continue;
         }
-        let Ok((raster, bytes)) = text_system.rasterize_glyph(&params) else { continue };
+        let Ok((raster, bytes)) = text_system.rasterize_glyph_with_bounds(&params, bounds) else { continue };
         let (w, h) = (raster.width.0.max(0) as usize, raster.height.0.max(0) as usize);
         let colored = bytes.len() == w * h * 4;
         if !colored && bytes.len() != w * h {
@@ -365,7 +365,7 @@ impl BeeperApp {
                 ed.drawing = false;
                 match drawn {
                     Ok((bytes, size)) => {
-                        if let Some((old, _)) = ed.shown.replace((Arc::new(Image::from_bytes(ImageFormat::Bmp, bytes)), size)) {
+                        if let Some((old, _)) = ed.shown.replace((Arc::new(Image::from_bytes(ImageFormat::BMP, bytes)), size)) {
                             this.released.push(old, cx);
                         }
                     }

@@ -103,7 +103,7 @@ pub(crate) fn serve(claim: Claim, cx: &mut App) {
                 cx.update(|cx| {
                     #[cfg(target_os = "linux")]
                     if !token.is_empty() {
-                        gpui_linux::set_next_activation_token(token);
+                        gpui_platform_linux::set_next_activation_token(token);
                     }
                     #[cfg(not(target_os = "linux"))]
                     let _ = token;

@@ -241,8 +241,8 @@ impl SheetMotion {
 
     /// Follows a finger on the sheet's header. True when it let go so as to close: the sheet is then
     /// already falling, and the caller only closes its own state.
-    pub(super) fn drag(&mut self, e: &ScrollWheelEvent) -> bool {
-        let dy = f32::from(e.delta.pixel_delta(px(20.)).y);
+    pub(super) fn drag(&mut self, e: &ScrollEvent) -> bool {
+        let dy = f32::from(e.delta.pixel_delta(px(20.), Size::default()).y);
         self.touch(e.touch_phase, dy, Instant::now())
     }
 
@@ -346,7 +346,7 @@ where
     canvas(
         |bounds, window, _| window.insert_hitbox(bounds, HitboxBehavior::Normal),
         move |_, hitbox, window, _| {
-            window.on_mouse_event(move |e: &ScrollWheelEvent, phase, window, cx| {
+            window.on_mouse_event(move |e: &ScrollEvent, phase, window, cx| {
                 let start = e.touch_phase == TouchPhase::Started;
                 if !phase.capture() || (start && !hitbox.is_hovered(window)) {
                     return;
@@ -406,7 +406,7 @@ pub(super) fn pan_guard(first: bool) -> impl IntoElement {
     canvas(
         |_, _, _| {},
         move |_, _, window, _| {
-            window.on_mouse_event(move |e: &ScrollWheelEvent, phase, _, cx| {
+            window.on_mouse_event(move |e: &ScrollEvent, phase, _, cx| {
                 if !phase.capture() {
                     return;
                 }

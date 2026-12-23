@@ -297,7 +297,7 @@ impl BeeperApp {
     /// The stickers under a sign-in screen's form. A tap makes one jump, and on a phone tick.
     pub(super) fn render_stickers(&self, window: &Window, cx: &mut Context<Self>) -> Div {
         static IMAGES: std::sync::LazyLock<Vec<Arc<Image>>> =
-            std::sync::LazyLock::new(|| STICKER_PNGS.iter().map(|png| Arc::new(Image::from_bytes(ImageFormat::Png, png.to_vec()))).collect());
+            std::sync::LazyLock::new(|| STICKER_PNGS.iter().map(|png| Arc::new(Image::from_bytes(ImageFormat::PNG, png.to_vec()))).collect());
         let spots: &[_] = if frame::viewport(window).width < px(NARROW) { &SPOTS_NARROW } else { &SPOTS_WIDE };
         let mut layer = div().absolute().inset_0();
         for &(i, x, y, size) in spots {

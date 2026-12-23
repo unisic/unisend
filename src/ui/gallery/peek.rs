@@ -324,7 +324,7 @@ impl BeeperApp {
                 // A touch past the slop pans the grid: no hold.
                 window.on_mouse_event({
                     let weak = weak.clone();
-                    move |_: &ScrollWheelEvent, phase, _, cx| {
+                    move |_: &ScrollEvent, phase, _, cx| {
                         if phase.bubble() {
                             let _ = weak.update(cx, |this, cx| this.drop_early(cx));
                         }

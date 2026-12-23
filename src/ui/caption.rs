@@ -301,8 +301,8 @@ impl BeeperApp {
 
     /// The stage follows a sideways pan 1:1; let go, it turns the page or not, and glides home from
     /// the finger's speed in the frame of the page it lands on.
-    fn pan_preview(&mut self, e: &ScrollWheelEvent, window: &mut Window, cx: &mut Context<Self>) {
-        let d = e.delta.pixel_delta(px(20.));
+    fn pan_preview(&mut self, e: &ScrollEvent, window: &mut Window, cx: &mut Context<Self>) {
+        let d = e.delta.pixel_delta(px(20.), Size::default());
         let p = &mut self.preview;
         let (previous, next) = (p.cur > 0, p.cur + 1 < p.entries.len());
         let held = p.pan.is_some();
@@ -508,7 +508,7 @@ impl BeeperApp {
             .items_center()
             .justify_center()
             .overflow_hidden()
-            .on_scroll_wheel(cx.listener(|this, e: &ScrollWheelEvent, window, cx| this.pan_preview(e, window, cx)))
+            .on_scroll(cx.listener(|this, e: &ScrollEvent, window, cx| this.pan_preview(e, window, cx)))
             // The neighbor a pan brings in waits a gap beside the page.
             .when_some(pv.cur.checked_sub(1).and_then(|ix| pv.entries.get(ix)).filter(|_| shift > 0.), |el, e| el.child(page(e, shift - width - PAGE_GAP, width, p)))
             .child(page(entry, shift, width, p))

@@ -76,7 +76,7 @@ pub(super) fn area(id: impl Into<ElementId>, delay: Duration, tint: Hsla, window
                 }
             });
             let s = state.clone();
-            window.on_mouse_event(move |_: &ScrollWheelEvent, phase, _, cx| {
+            window.on_mouse_event(move |_: &ScrollEvent, phase, _, cx| {
                 if phase.bubble() {
                     set(&s, cx, None);
                 }

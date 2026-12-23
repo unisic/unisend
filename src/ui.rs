@@ -645,7 +645,7 @@ impl BeeperApp {
             let key = &e.keystroke;
             let modifiers = &key.modifiers;
             // Ctrl+Enter (Command+Enter on macOS) sends when Enter is set to add a line.
-            let send_with_modifier = key.key == "enter" && modifiers.secondary() && modifiers.number_of_modifiers() == 1;
+            let send_with_modifier = key.key == "enter" && modifiers.secondary(cx) && modifiers.number_of_modifiers() == 1;
             let handled = me.update(cx, |this, cx| {
                 if send_with_modifier && !this.settings.enter_sends && this.composer.read(cx).focus_handle(cx).is_focused(window) {
                     this.send_message(window, cx);
@@ -998,7 +998,7 @@ impl BeeperApp {
             Ev::Thumb(id, bytes) => {
                 // Late answers for a chat that was closed meanwhile are dropped.
                 if let (true, Some(format)) = (self.asked.contains(&id), image_format(&bytes)) {
-                    if format == ImageFormat::Gif && self.thumbs.values().filter(|i| i.format == ImageFormat::Gif).count() >= MAX_MOVING_THUMBS {
+                    if format == ImageFormat::GIF && self.thumbs.values().filter(|i| i.format == ImageFormat::GIF).count() >= MAX_MOVING_THUMBS {
                         // Asked again, as a still.
                         self.asked.remove(&id);
                         if self.stills.len() >= MAX_THUMBS * 4 {
@@ -1835,7 +1835,7 @@ impl BeeperApp {
             let thumb = self.thumbs.get(&m.id).cloned();
             let video = media.kind == MediaKind::Video;
             // A bridged GIF that loops in place (`backend/video.rs`): no play mark, a tap opens it.
-            let moving = video && thumb.as_ref().is_some_and(|image| image.format == ImageFormat::Gif);
+            let moving = video && thumb.as_ref().is_some_and(|image| image.format == ImageFormat::GIF);
             // Fades in when it loads; one already loaded is there at once. Left out while the
             // viewer draws this picture over its place, which stays as the slot it lands in.
             let arrived = transition((SharedString::from(m.id.clone()), "in"), if thumb.is_some() { 1. } else { 0. }, Transition::new(motion::THUMB_IN).easing(motion::EASE_OUT), window, cx);
@@ -2460,7 +2460,7 @@ impl BeeperApp {
                     }
                 });
                 let scroll = weak.clone();
-                window.on_mouse_event(move |_: &ScrollWheelEvent, phase, _, cx| {
+                window.on_mouse_event(move |_: &ScrollEvent, phase, _, cx| {
                     if phase.bubble() {
                         let _ = scroll.update(cx, |this, _| this.to_top = None);
                     }
@@ -2679,7 +2679,7 @@ impl BeeperApp {
                             .top(px(dy))
                             .when(alpha < 1., |el| el.opacity(alpha))
                             // A pan's events land where it began, which a swiped row may have left: the slot listens.
-                            .on_scroll_wheel(cx.listener(move |this, event: &ScrollWheelEvent, window, cx| this.row_pan(&pan_id, event, window, cx)))
+                            .on_scroll(cx.listener(move |this, event: &ScrollEvent, window, cx| this.row_pan(&pan_id, event, window, cx)))
                             .when_some(backdrop, |el, backdrop| el.overflow_hidden().child(backdrop))
                             .child(row)
                     })
@@ -3303,9 +3303,9 @@ impl BeeperApp {
                                 .child(this.shown_name(&m.from, &m.sender)),
                         )
                     })
-                    .on_scroll_wheel(cx.listener({
+                    .on_scroll(cx.listener({
                         let id = m.id.clone();
-                        move |this, event: &ScrollWheelEvent, window, cx| this.swipe(&id, event, window, cx)
+                        move |this, event: &ScrollEvent, window, cx| this.swipe(&id, event, window, cx)
                     }))
                     .when(swiped > 0.5, |el| {
                         // What letting go will do, shown where the message came from.
@@ -3988,7 +3988,7 @@ impl BeeperApp {
             |_, _, _| {},
             move |_, _, window, _| {
                 let scroll = release.clone();
-                window.on_mouse_event(move |_: &ScrollWheelEvent, phase, _, cx| {
+                window.on_mouse_event(move |_: &ScrollEvent, phase, _, cx| {
                     if phase.bubble() {
                         scroll(cx);
                     }
@@ -4095,11 +4095,11 @@ impl BeeperApp {
 
     /// Follows a pan to the right over a message, as in Signal and iMessage; one that travels far
     /// enough starts a reply.
-    fn swipe(&mut self, id: &str, event: &ScrollWheelEvent, window: &mut Window, cx: &mut Context<Self>) {
+    fn swipe(&mut self, id: &str, event: &ScrollEvent, window: &mut Window, cx: &mut Context<Self>) {
         if self.fwd.selecting() || self.caps_for(id).reply < 1 {
             return;
         }
-        let delta = event.delta.pixel_delta(px(20.));
+        let delta = event.delta.pixel_delta(px(20.), Size::default());
         let now = Instant::now();
         let far = |swipe: &Option<Swipe>| swipe.as_ref().filter(|s| s.lock == Some(true)).map(|s| s.far);
         let before = far(&self.swipe);
@@ -4592,7 +4592,7 @@ fn sign_in_screen(id: &'static str, card: impl IntoElement, stickers: impl IntoE
 fn sign_in_brand(cx: &App) -> Div {
     static LOGO: std::sync::LazyLock<Arc<Image>> = std::sync::LazyLock::new(|| {
         let png = include_bytes!("../packaging/linux/icons/hicolor/256x256/apps/dev.gpui.beeper.png");
-        Arc::new(Image::from_bytes(ImageFormat::Png, png.to_vec()))
+        Arc::new(Image::from_bytes(ImageFormat::PNG, png.to_vec()))
     });
     v_flex()
         .items_center()
@@ -4808,7 +4808,12 @@ fn save_pasted(dir: &std::path::Path, images: Vec<Image>) -> Vec<PathBuf> {
         .enumerate()
         .filter_map(|(ix, image)| {
             // The name travels with a picture sent as a file; the stamp keeps two pastes apart on disk.
-            let name = if one { format!("image.{}", image.format.extension()) } else { format!("image-{}.{}", ix + 1, image.format.extension()) };
+            let ext = match image.format.mime_type() {
+                "image/jpeg" => "jpg",
+                "image/svg+xml" => "svg",
+                mime => mime.strip_prefix("image/").filter(|e| e.chars().all(|c| c.is_ascii_alphanumeric())).unwrap_or("bin"),
+            };
+            let name = if one { format!("image.{ext}") } else { format!("image-{}.{ext}", ix + 1) };
             let folder = dir.join(format!("{stamp}-{ix}"));
             let path = folder.join(name);
             std::fs::create_dir_all(&folder).and_then(|()| std::fs::write(&path, &image.bytes)).map_err(|e| log::warn!("pasted picture: {e}")).ok().map(|()| path)
@@ -5423,7 +5428,7 @@ fn short_network(name: &str) -> &str {
 
 /// Digits of one width, so times and counts do not shift as they change.
 fn tabular() -> FontFeatures {
-    FontFeatures(Arc::new(vec![("tnum".into(), 1)]))
+    FontFeatures::new([(FontFeatureTag::expect_valid(*b"tnum"), 1)])
 }
 
 /// Unread count; a bare dot for a chat marked unread by hand, gray when muted.
@@ -5499,10 +5504,10 @@ fn short_time(ts_ms: u64) -> String {
 /// Thumbnails come without a content type, so go by magic bytes.
 fn image_format(bytes: &[u8]) -> Option<ImageFormat> {
     match bytes {
-        [0x89, b'P', b'N', b'G', ..] => Some(ImageFormat::Png),
-        [0xFF, 0xD8, ..] => Some(ImageFormat::Jpeg),
-        [b'G', b'I', b'F', b'8', ..] => Some(ImageFormat::Gif),
-        [b'R', b'I', b'F', b'F', _, _, _, _, b'W', b'E', b'B', b'P', ..] => Some(ImageFormat::Webp),
+        [0x89, b'P', b'N', b'G', ..] => Some(ImageFormat::PNG),
+        [0xFF, 0xD8, ..] => Some(ImageFormat::JPEG),
+        [b'G', b'I', b'F', b'8', ..] => Some(ImageFormat::GIF),
+        [b'R', b'I', b'F', b'F', _, _, _, _, b'W', b'E', b'B', b'P', ..] => Some(ImageFormat::WEBP),
         _ => None,
     }
 }
@@ -5897,12 +5902,12 @@ mod tests {
     fn pasted_pictures_land_apart_and_plainly_named() {
         let dir = std::env::temp_dir().join(format!("unisend-pasted-{}", std::process::id()));
         let image = |format| gpui_kit::Image { format, bytes: vec![1, 2, 3], id: 0 };
-        let saved = save_pasted(&dir, vec![image(gpui_kit::ImageFormat::Png), image(gpui_kit::ImageFormat::Jpeg)]);
+        let saved = save_pasted(&dir, vec![image(gpui_kit::ImageFormat::PNG), image(gpui_kit::ImageFormat::JPEG)]);
         let names: Vec<_> = saved.iter().map(|p| p.file_name().unwrap().to_str().unwrap().to_owned()).collect();
         assert_eq!(names, ["image-1.png", "image-2.jpg"]);
         assert!(saved.iter().all(|p| std::fs::read(p).unwrap() == [1, 2, 3]));
         assert_ne!(saved[0].parent(), saved[1].parent());
-        assert_eq!(save_pasted(&dir, vec![image(gpui_kit::ImageFormat::Gif)])[0].file_name().unwrap(), "image.gif");
+        assert_eq!(save_pasted(&dir, vec![image(gpui_kit::ImageFormat::GIF)])[0].file_name().unwrap(), "image.gif");
         let _ = std::fs::remove_dir_all(&dir);
     }
 

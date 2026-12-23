@@ -29,7 +29,7 @@ fn forget(id: u32) {
 /// Lets the raise that follows a click pass KWin's focus stealing prevention.
 pub(super) fn hand_token() {
     if let Some((_, token)) = TOKEN.lock().unwrap_or_else(std::sync::PoisonError::into_inner).take() {
-        gpui_linux::set_next_activation_token(token);
+        gpui_platform_linux::set_next_activation_token(token);
     }
 }
 

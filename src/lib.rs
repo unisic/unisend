@@ -196,15 +196,18 @@ fn open(cx: &mut App, dir: PathBuf, window_bounds: Option<WindowBounds>) {
     let accounts = ui::accounts::Accounts::new(backends, settings.account, &dir);
     #[cfg(not(target_os = "android"))]
     desktop::keep_running(settings.stay_connected);
-    let (window, app) = gpui_kit::open_window(window_options(window_bounds), cx, |window, cx| cx.new(|cx| ui::BeeperApp::new(accounts, dir, settings, system_reduce_motion, window, cx)))
-        .expect("open main window");
-    #[cfg(not(target_os = "android"))]
-    {
-        notify::attach(window, app.downgrade(), cx);
-        desktop::keep(window, app, cx);
-    }
-    #[cfg(target_os = "android")]
-    let _ = (window, app);
+    let open = gpui_kit::open_window(window_options(window_bounds), cx, move |window, cx| cx.new(|cx| ui::BeeperApp::new(accounts, dir, settings, system_reduce_motion, window, cx)));
+    cx.spawn(async move |cx| {
+        let (window, app) = open.await.expect("open main window");
+        #[cfg(not(target_os = "android"))]
+        cx.update(|cx| {
+            notify::attach(window, app.downgrade(), cx);
+            desktop::keep(window, app, cx);
+        });
+        #[cfg(target_os = "android")]
+        let _ = (window, app, cx);
+    })
+    .detach();
     cx.activate(true);
 }
 
@@ -970,7 +973,7 @@ pub(crate) fn open_place(cx: &mut gpui_kit::App, place: &crate::backend::Place) 
 pub(crate) fn pick_file(cx: &mut gpui_kit::App) -> gpui_kit::Task<Option<PathBuf>> {
     #[cfg(not(target_os = "android"))]
     {
-        let options = PathPromptOptions { files: true, directories: false, multiple: false, prompt: None };
+        let options = PathPromptOptions { files: true, ..Default::default() };
         let picked = cx.prompt_for_paths(options);
         cx.background_spawn(async move { picked.await.ok()?.ok()??.into_iter().next() })
     }

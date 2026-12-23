@@ -1122,7 +1122,7 @@ mod tests {
     #[test]
     fn the_thumbnail_cache_keeps_the_last_drawn() {
         let mut thumbs = Thumbs::default();
-        let image = || Arc::new(Image::from_bytes(ImageFormat::Png, Vec::new()));
+        let image = || Arc::new(Image::from_bytes(ImageFormat::PNG, Vec::new()));
         let mut evicted = 0;
         for id in 0..MAX_CACHED as i64 {
             evicted += thumbs.insert(id, image()).len();

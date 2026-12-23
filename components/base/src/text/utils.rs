@@ -67,16 +67,16 @@ mod tests {
 
         assert_eq!(
             image("data:image/png;base64,iVBORw0KGgo="),
-            (ImageFormat::Png, b"\x89PNG\r\n\x1a\n".to_vec())
+            (ImageFormat::PNG, b"\x89PNG\r\n\x1a\n".to_vec())
         );
         // Legacy mime aliases and the percent-encoded (non-base64) body form.
         assert_eq!(
             image("data:image/jpg;base64,/9j/4A=="),
-            (ImageFormat::Jpeg, b"\xff\xd8\xff\xe0".to_vec())
+            (ImageFormat::JPEG, b"\xff\xd8\xff\xe0".to_vec())
         );
         assert_eq!(
             image("data:image/svg+xml,%3Csvg%3E%3C/svg%3E"),
-            (ImageFormat::Svg, b"<svg></svg>".to_vec())
+            (ImageFormat::SVG, b"<svg></svg>".to_vec())
         );
 
         assert!(data_url_image("https://example.com/logo.png").is_none());

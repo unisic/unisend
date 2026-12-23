@@ -62,7 +62,8 @@ pub(super) fn find(k: &Keystroke) -> Option<Act> {
     let m = &k.modifiers;
     // Control and Cmd are one slot: the other of the two must not be held.
     let held = usize::from(m.control) + usize::from(m.platform);
-    SHORTCUTS.iter().find(|s| s.key == k.key && m.secondary() == s.cmd && held == usize::from(s.cmd) && m.shift == s.shift && m.alt == s.alt).map(|s| s.act)
+    let secondary = if cfg!(target_os = "macos") { m.platform } else { m.control };
+    SHORTCUTS.iter().find(|s| s.key == k.key && secondary == s.cmd && held == usize::from(s.cmd) && m.shift == s.shift && m.alt == s.alt).map(|s| s.act)
 }
 
 fn caps(s: &Shortcut) -> Vec<String> {

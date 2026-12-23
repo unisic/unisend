@@ -157,7 +157,7 @@ impl Look {
         let photo = (settings.wallpaper == Wallpaper::Photo)
             .then(|| std::fs::read(dir.join(PHOTO)).ok())
             .flatten()
-            .map(|bytes| Arc::new(Image::from_bytes(ImageFormat::Jpeg, bytes)));
+            .map(|bytes| Arc::new(Image::from_bytes(ImageFormat::JPEG, bytes)));
         let dim = f32::from(settings.wallpaper_dim.clamp(DIM_MIN, DIM_MAX));
         let dim = cx.new(|_| SliderState::new().min(f32::from(DIM_MIN)).max(f32::from(DIM_MAX)).step(5.).default_value(dim));
         Self { photo, chat_photo: None, chat_page: None, dim, importing: false, error: None, slide: None }
@@ -215,8 +215,8 @@ impl BeeperApp {
 
     /// A finger never makes mouse moves (it pans), so the slider's own drag never starts on a
     /// phone: a sideways pan over it is turned into the positions a mouse drag would give.
-    fn dim_pan(&mut self, e: &ScrollWheelEvent, window: &mut Window, cx: &mut Context<Self>) {
-        let d = e.delta.pixel_delta(px(20.));
+    fn dim_pan(&mut self, e: &ScrollEvent, window: &mut Window, cx: &mut Context<Self>) {
+        let d = e.delta.pixel_delta(px(20.), Size::default());
         let (dx, sideways) = (f32::from(d.x), d.y.is_zero() && !d.x.is_zero());
         match (e.touch_phase, self.look.slide.as_mut()) {
             // The recognizer locks a pan to one axis, so a sideways one has no vertical part.
@@ -278,7 +278,7 @@ impl BeeperApp {
                 this.look.importing = false;
                 match imported {
                     Some(Ok((bytes, dest))) => {
-                        let image = Arc::new(Image::from_bytes(ImageFormat::Jpeg, bytes));
+                        let image = Arc::new(Image::from_bytes(ImageFormat::JPEG, bytes));
                         match room {
                             Some(room) => this.set_chat_photo(room, &dest, image, cx),
                             None => {
@@ -375,7 +375,7 @@ impl BeeperApp {
             rows.push(row(t!("Dim photo"), "", cx).into_any_element());
             let slider = div().pb(px(12.)).px(px(4.)).child(Slider::new(&self.look.dim));
             // The row does not move during a sideways pan, so every step of it lands here.
-            let slider = slider.when(cfg!(target_os = "android"), |el| el.on_scroll_wheel(cx.listener(Self::dim_pan)));
+            let slider = slider.when(cfg!(target_os = "android"), |el| el.on_scroll(cx.listener(Self::dim_pan)));
             rows.push(slider.into_any_element());
         }
         if let Some(e) = &self.look.error {

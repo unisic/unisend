@@ -32,10 +32,10 @@ gpui-component = { path = "components/component" }
 gpui-base = { path = "components/base" }
 gpui-component-macros = { path = "components/component-macros" }
 gpui-kit-assets = { path = "components/assets" }
-gpui = { package = "gpui-pre", version = "=0.3.6" }
-gpui_platform = { package = "gpui-pre-platform", version = "=0.3.6", features = ["font-kit", "x11", "wayland", "runtime_shaders"] }
-gpui_macros = { package = "gpui-pre-macros", version = "=0.3.6" }
-sum-tree = { package = "gpui-pre-sum-tree", version = "=0.3.6" }
+gpui = { path = "/home/dean/Projects/unisic/gpui-android/crates/gpui" }
+gpui_platform = { path = "/home/dean/Projects/unisic/gpui-android/crates/gpui_platform", features = ["font-kit", "x11", "wayland", "runtime_shaders"] }
+gpui_macros = { package = "gpui-macros", path = "/home/dean/Projects/unisic/gpui-android/crates/gpui_macros" }
+sum-tree = { package = "gpui_sum_tree", path = "/home/dean/Projects/unisic/gpui-android/crates/sum_tree" }
 anyhow = "1"
 instant = { version = "0.1", features = ["wasm-bindgen"] }
 log = "0.4"
@@ -99,9 +99,8 @@ dirs = "6"
 # Desktop notifications over the session bus; same version and features GPUI already builds.
 [target.'cfg(target_os = "linux")'.dependencies]
 zbus = { version = "5.19", default-features = false, features = ["async-io"] }
-# The platform layer gpui-kit already builds: hands a notification's activation token to the
-# next window raise (vendor/gpui-pre-linux/PATCHES.md). Features come from gpui-kit.
-gpui-pre-linux = { version = "0.3.6", default-features = false }
+# GPUI's Linux platform layer: hands a notification's activation token to the next window raise.
+gpui_platform_linux = { path = "/home/dean/Projects/unisic/gpui-android/crates/gpui_platform_linux", default-features = false }
 # Voice messages: plays and records through the system's GStreamer, linked at build time.
 gstreamer = "0.25"
 
@@ -119,8 +118,8 @@ objc2-foundation = { version = "0.3.2", default-features = false, features = ["s
 objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "NSApplication", "NSDockTile", "NSResponder"] }
 
 [target.'cfg(target_os = "android")'.dependencies]
-gpui-mobile = { git = "https://github.com/itsbalamurali/gpui-mobile", rev = "5fd54f4554263ae06753e90472c7f2e2ff5d7495", default-features = false, features = ["clipboard", "file_selector", "vibration"] }
-# Same version as gpui-mobile: calls into this app's own Java helper.
+gpui_platform_android = { path = "/home/dean/Projects/unisic/gpui-android/crates/gpui_platform_android" }
+# Same version as gpui_platform_android: calls into this app's own Java helper.
 jni = "0.22"
 android-activity = { version = "0.6", features = ["native-activity"] }
 android_logger = "0.15"
@@ -145,12 +144,3 @@ hmac = "0.12"
 # Synapse's shared-secret registration signs with HMAC-SHA1.
 sha1 = "0.10"
 sha2 = "0.10"
-
-# Local patches; see vendor/gpui-pre/PATCHES.md, vendor/gpui-pre-linux/PATCHES.md and
-# vendor/gpui-mobile/PATCHES.md.
-[patch.crates-io]
-gpui-pre = { path = "vendor/gpui-pre" }
-gpui-pre-linux = { path = "vendor/gpui-pre-linux" }
-
-[patch."https://github.com/itsbalamurali/gpui-mobile"]
-gpui-mobile = { path = "vendor/gpui-mobile" }

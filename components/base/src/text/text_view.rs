@@ -403,13 +403,6 @@ impl TextView {
     }
 }
 
-impl IntoElement for TextView {
-    type Element = Self;
-
-    fn into_element(self) -> Self::Element {
-        self
-    }
-}
 
 pub struct TextViewLayoutState {
     state: Entity<TextViewState>,
@@ -1007,7 +1000,7 @@ mod tests {
                         Some(crate::text::MarkdownNode::new("math", ()).text(format!("{}²", math.value)))
                     }).render_with(move |_, context, _, _| {
                         let value = prepared_size.as_ref()?.load(Ordering::Relaxed) as f32;
-                        let image = Arc::new(gpui::Image::from_bytes(gpui::ImageFormat::Svg,
+                        let image = Arc::new(gpui::Image::from_bytes(gpui::ImageFormat::SVG,
                             b"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"40\"><path d=\"M0 0L40 40\" stroke=\"black\"/></svg>".to_vec()));
                         let unit = context.font_size() / 16.;
                         Some(crate::text::InlineElement::new(gpui::img(image).w(unit * value).h(unit * value)).with_baseline(unit * value * 0.75))
@@ -1377,7 +1370,7 @@ mod tests {
             .decode_to_vec()
             .unwrap()
             .0;
-        let image = Arc::new(Image::from_bytes(ImageFormat::Png, bytes));
+        let image = Arc::new(Image::from_bytes(ImageFormat::PNG, bytes));
         assert!(
             cx.update(|_, cx| ImageSource::Image(image).is_asset_cached(cx)),
             "the data URL image must be handed to GPUI as decoded bytes",

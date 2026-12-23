@@ -20,7 +20,6 @@ pub(crate) mod actions {
 }
 
 pub mod button;
-pub mod chart;
 pub mod description_list;
 pub mod dialog;
 pub mod highlighter;
@@ -31,9 +30,7 @@ pub mod list;
 pub mod menu;
 pub mod native_menu;
 pub mod notification;
-pub mod plot;
 pub mod popover;
-pub mod progress;
 pub mod scroll;
 pub mod searchable_list;
 pub mod select;

@@ -92,7 +92,7 @@ impl BeeperApp {
             let path = photo_path(&self.dir, self.settings.chat_looks.get(id)?.photo.as_deref()?)?;
             // One read of a file of a few hundred KB, when a chat with a photo of its own opens.
             let bytes = std::fs::read(path).ok()?;
-            Some((id.clone(), Arc::new(Image::from_bytes(ImageFormat::Jpeg, bytes))))
+            Some((id.clone(), Arc::new(Image::from_bytes(ImageFormat::JPEG, bytes))))
         });
         if let Some((_, old)) = std::mem::replace(&mut self.look.chat_photo, loaded) {
             self.released.push(old, cx);
