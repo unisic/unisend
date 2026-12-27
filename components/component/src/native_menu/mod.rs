@@ -271,7 +271,7 @@ fn image_format(path: &str, bytes: &[u8]) -> Option<ImageFormat> {
             "bmp" => ImageFormat::BMP,
             "tif" | "tiff" => ImageFormat::TIFF,
             "ico" => ImageFormat::ICO,
-            "pbm" | "pgm" | "ppm" | "pnm" => ImageFormat::Pnm,
+            "pbm" | "pgm" | "ppm" | "pnm" => ImageFormat::PNM,
             _ => return None,
         };
         return Some(format);
@@ -303,7 +303,7 @@ fn image_format_from_bytes(bytes: &[u8]) -> Option<ImageFormat> {
         bytes.get(0..2),
         Some(b"P1" | b"P2" | b"P3" | b"P4" | b"P5" | b"P6")
     ) {
-        Some(ImageFormat::Pnm)
+        Some(ImageFormat::PNM)
     } else {
         None
     }

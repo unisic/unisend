@@ -1,5 +1,6 @@
 //! Updates outside an app store: the Settings section, the notice that one is ready, and the
-//! steps from a tap on Update to Android's installer. Nothing installs without that tap.
+//! steps from a tap on Update to Android's installer, or on desktop to the new version in place
+//! and a tap on Restart. Nothing installs or restarts without a tap.
 
 use component::switch::Switch;
 
@@ -20,13 +21,15 @@ pub(super) enum Status {
     Allowing(Release),
     Downloading(Release, u8),
     Installing(Release),
+    /// Desktop: in place, used from the next start.
+    Ready(Release),
     Failed(Release, String),
 }
 
 impl Status {
     fn release(&self) -> Option<&Release> {
         match self {
-            Status::Found(r) | Status::Allowing(r) | Status::Downloading(r, _) | Status::Installing(r) | Status::Failed(r, _) => Some(r),
+            Status::Found(r) | Status::Allowing(r) | Status::Downloading(r, _) | Status::Installing(r) | Status::Ready(r) | Status::Failed(r, _) => Some(r),
             _ => None,
         }
     }
@@ -57,7 +60,7 @@ impl BeeperApp {
             return;
         }
         // Quietly: a full queue just means the next return tries again.
-        if self.cmd.try_send(Cmd::UpdateCheck).is_ok() {
+        if self.cmd.try_send(Cmd::UpdateCheck { beta: self.updates.prefs.beta }).is_ok() {
             self.updates.prefs.last_check = now;
             self.updates.prefs.save(&self.dir);
             self.updates.status = Status::Checking;
@@ -79,7 +82,7 @@ impl BeeperApp {
         if self.updates.status.busy() {
             return;
         }
-        if self.send(Cmd::UpdateCheck, cx) {
+        if self.send(Cmd::UpdateCheck { beta: self.updates.prefs.beta }, cx) {
             self.updates.prefs.last_check = update::now();
             self.updates.prefs.save(&self.dir);
             self.updates.status = Status::Checking;
@@ -92,8 +95,27 @@ impl BeeperApp {
         cx.notify();
     }
 
+    fn set_beta_update(&mut self, on: bool, cx: &mut Context<Self>) {
+        self.updates.prefs.beta = on;
+        self.updates.prefs.save(&self.dir);
+        cx.notify();
+    }
+
+    /// Starts the version just installed and quits; stays up when it could not start.
+    #[cfg(not(target_os = "android"))]
+    fn restart_update(&mut self, release: Release, cx: &mut Context<Self>) {
+        if update::restart() {
+            cx.quit();
+        } else {
+            self.updates.status = Status::Failed(release, t!("the new version did not start; open Unisend again").to_owned());
+            cx.notify();
+        }
+    }
+
     fn install_update(&mut self, release: Release, cx: &mut Context<Self>) {
-        if !update::can_install() {
+        if !cfg!(target_os = "android") && !update::can_install() {
+            self.updates.status = Status::Failed(release, t!("this copy cannot update itself; update it the way you installed it").to_owned());
+        } else if !update::can_install() {
             update::allow_install();
             self.updates.status = Status::Allowing(release);
         } else if self.send(Cmd::UpdateInstall(release.clone()), cx) {
@@ -110,6 +132,7 @@ impl BeeperApp {
             (Step::CheckFailed(e), _) => Status::CheckFailed(e),
             (Step::Progress(p), Status::Downloading(r, _)) => Status::Downloading(r, p),
             (Step::Installing, Status::Downloading(r, _)) => Status::Installing(r),
+            (Step::Installed, Status::Downloading(r, _)) => Status::Ready(r),
             (Step::Failed(e), status) => match status.release() {
                 Some(r) => Status::Failed(r.clone(), e),
                 None => Status::CheckFailed(e),
@@ -129,12 +152,20 @@ impl BeeperApp {
             Status::Allowing(_) => t!("Allow Unisend to install apps in the settings that opened, then come back.").to_owned(),
             Status::Downloading(_, p) => t!("Downloading… {percent}%", percent = p),
             Status::Installing(_) => t!("Installing. Android may ask you to confirm.").to_owned(),
+            Status::Ready(_) => t!("Restart Unisend to use the new version.").to_owned(),
             Status::Failed(_, e) => t!("Not updated: {error}", error = e),
         }
     }
 
     /// The pill that moves the update on, when there is a step for the user to take.
     fn update_action(&self, id: &'static str, cx: &mut Context<Self>) -> Option<Stateful<Div>> {
+        let p = Palette::of(cx);
+        let pill = |id, label| h_flex().id(id).h(px(TAP)).px(px(GAP)).flex_none().rounded_full().bg(p.raised).cursor_pointer().child(label);
+        #[cfg(not(target_os = "android"))]
+        if let Status::Ready(r) = &self.updates.status {
+            let release = r.clone();
+            return Some(pill(id, t!("Restart")).on_click(cx.listener(move |this, _, _, cx| this.restart_update(release.clone(), cx))));
+        }
         let (label, release) = match &self.updates.status {
             Status::Found(r) => (t!("Update|install"), r.clone()),
             // Installing stays here when Android could not show its confirmation.
@@ -142,19 +173,7 @@ impl BeeperApp {
             Status::Allowing(r) => (t!("Allow"), r.clone()),
             _ => return None,
         };
-        let p = Palette::of(cx);
-        Some(
-            h_flex()
-                .id(id)
-                .h(px(TAP))
-                .px(px(GAP))
-                .flex_none()
-                .rounded_full()
-                .bg(p.raised)
-                .cursor_pointer()
-                .on_click(cx.listener(move |this, _, _, cx| this.install_update(release.clone(), cx)))
-                .child(label),
-        )
+        Some(pill(id, label).on_click(cx.listener(move |this, _, _, cx| this.install_update(release.clone(), cx))))
     }
 
     /// What the settings list says of updates; `None` in a build that has no manifest URL.
@@ -179,6 +198,10 @@ impl BeeperApp {
         let auto = Switch::new("update-auto").checked(self.updates.prefs.auto).on_click(move |on, _, cx| {
             let _ = weak.update(cx, |this, cx| this.set_auto_update(*on, cx));
         });
+        let weak = cx.entity().downgrade();
+        let beta = Switch::new("update-beta").checked(self.updates.prefs.beta).on_click(move |on, _, cx| {
+            let _ = weak.update(cx, |this, cx| this.set_beta_update(*on, cx));
+        });
         let host = update::host();
         let line = self.status_line();
         let found = self.updates.status.release().map(|r| t!("Update to {version}", version = r.version_name));
@@ -197,11 +220,24 @@ impl BeeperApp {
         Some(
             v_flex()
                 .gap(px(8.))
-                .child(card(cx).child(row(t!("Check for updates automatically"), "", cx).child(auto)).child(match found {
-                    Some(label) => row(&label, &line, cx).children(action),
-                    None => row(t!("Check now"), &line, cx).child(check),
-                }))
-                .child(footnote(&t!("Once a day Unisend asks {host} for the newest version. It sends nothing about you or this phone.", host = host), cx)),
+                .child(
+                    card(cx)
+                        .child(row(t!("Check for updates automatically"), "", cx).child(auto))
+                        // Android's manifest names one release; test versions are GitHub prereleases.
+                        .when(!cfg!(target_os = "android"), |el| el.child(row(t!("Include test versions"), t!("Versions before their release, which may still have bugs"), cx).child(beta)))
+                        .child(match found {
+                            Some(label) => row(&label, &line, cx).children(action),
+                            None => row(t!("Check now"), &line, cx).child(check),
+                        }),
+                )
+                .child(footnote(
+                    &if cfg!(target_os = "android") {
+                        t!("Once a day Unisend asks {host} for the newest version. It sends nothing about you or this phone.", host = host)
+                    } else {
+                        t!("Once a day Unisend asks {host} for the newest version. It sends nothing about you or this computer.", host = host)
+                    },
+                    cx,
+                )),
         )
     }
 
@@ -215,7 +251,7 @@ impl BeeperApp {
         let title = t!("Unisend {version} is available.", version = release.version_name);
         let line = self.status_line();
         let action = self.update_action("update-notice-install", cx);
-        let waiting = matches!(self.updates.status, Status::Found(_) | Status::Failed(..));
+        let waiting = matches!(self.updates.status, Status::Found(_) | Status::Ready(_) | Status::Failed(..));
         Some(
             v_flex()
                 .mx(px(GUTTER))

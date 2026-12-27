@@ -272,7 +272,7 @@ pub enum Cmd {
     /// Messages matching `query` and `filter` in one room, or in every room; answered with `Found`.
     Search { room: Option<OwnedRoomId>, query: String, filter: Filter },
     /// Looks for a newer release; answered with `Ev::Update`.
-    UpdateCheck,
+    UpdateCheck { beta: bool },
     /// Downloads, checks and installs this release; replaces a download still running.
     UpdateInstall(update::Release),
     /// Android did not install the update, for this reason.
@@ -1114,6 +1114,8 @@ async fn run(dir: PathBuf, mut cmds: mpsc::Receiver<Cmd>, ev: mpsc::Sender<Ev>) 
     let _ = std::fs::remove_dir_all(media_dir(&dir));
     let _ = std::fs::remove_dir_all(dir.join(PASTED));
     let _ = std::fs::remove_dir_all(update::folder(&dir));
+    #[cfg(not(target_os = "android"))]
+    update::sweep();
     // Older builds kept KLIPY's customer ID on disk; it now lives only in memory.
     let _ = std::fs::remove_file(dir.join("klipy-id"));
     let mut st = State { dir, homeserver: beeper_homeserver(), beeper: true, http, ev, seal: Seal::Plain, client: None, login_request: None, open: None, merged: None, merge_limit: Arc::new(AtomicI64::new(i64::MIN)),
@@ -2272,8 +2274,8 @@ impl State {
                     }))
                 });
             }
-            Cmd::UpdateCheck => {
-                tokio::spawn(update::run_check(self.http.clone(), self.ev.clone()));
+            Cmd::UpdateCheck { beta } => {
+                tokio::spawn(update::run_check(self.http.clone(), self.ev.clone(), beta));
             }
             Cmd::UpdateInstall(release) => {
                 self.update = Some(AbortOnDrop(tokio::spawn(update::run_install(self.http.clone(), self.ev.clone(), self.dir.clone(), release))));

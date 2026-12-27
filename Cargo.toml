@@ -85,6 +85,9 @@ markdown = { version = "1", default-features = false }
 # Already in the tree (rustls through matrix-sdk), same features: the app PIN's salt, PBKDF2 and
 # constant-time comparison.
 aws-lc-rs = { version = "1", default-features = false, features = ["aws-lc-sys"] }
+# New to the tree (owner approved): checks the minisign signature of the update manifest and of
+# each release's SHA256SUMS. No dependencies of its own.
+minisign-verify = "0.2.5"
 # Already in the tree (matrix-sdk): the data key is wiped from memory when dropped.
 zeroize = "1"
 gpui.workspace = true

@@ -24,6 +24,7 @@ below is read from the source, with no Windows machine behind it.
 | Notifications | WinRT toasts with a reply box, under an AppUserModelID the app writes to `HKCU`; buttons answer only while the app runs | `src/notify/windows.rs` |
 | Console | none in release builds, so logs go nowhere; debug builds keep it | `src/main.rs` |
 | Data | `%LOCALAPPDATA%\beeper-gpui`, plain on disk | `run_desktop` in `src/lib.rs` |
+| Updates | the zip unpacked with `System32\tar.exe`; the running `.exe` is renamed to `beeper-gpui.exe.old` (removed at the next start) and the new one renamed into place; compiles, not run | `src/backend/update/desktop.rs` |
 | Icon | `packaging/windows/icon.ico` exists and nothing embeds it in the `.exe` yet | `packaging/icon/render.sh` |
 
 Unsigned builds meet SmartScreen's warning.

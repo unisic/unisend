@@ -17,7 +17,9 @@ the app's own crate compiles again, in parallel (`Cargo.toml` says how). Shipped
 
 A release's AppImage carries update information (`gh-releases-zsync`, set in
 `.github/workflows/build.yml`) and is published with its `.zsync`, so AppImageUpdate and Gear Lever
-update it from the newest GitHub release. The app itself checks for updates only on Android.
+update it from the newest GitHub release. The app itself also updates in place: the AppImage, or the
+binaries `install.sh` put in `~/.local/bin`, out of the newest signed release (Settings > Updates;
+`docs/development.md` says how).
 
 Needs a stable Rust toolchain and the development packages for xcb, xkbcommon (with x11),
 fontconfig, freetype, wayland and GStreamer (voice messages, below). A second copy on the same

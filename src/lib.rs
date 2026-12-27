@@ -785,6 +785,7 @@ pub fn run_desktop() {
         .or_else(|| dirs::data_local_dir().map(|d| d.join(DATA_NAME)))
         .expect("no data directory");
     private_dir(&dir).expect("create data directory");
+    backend::update::init();
     let Some(claim) = instance::claim(&dir) else { return };
     let app = gpui_platform::application().with_assets(Assets);
     // macOS: a click on the Dock icon while the window is closed.

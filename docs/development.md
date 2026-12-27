@@ -29,8 +29,29 @@ request is a plain GET without a user agent, cookie or identifier: the host (and
 download servers it redirects to) sees the phone's IP address, the time and the URL. Without the
 variable, Settings has no Updates section: a Google Play build leaves it out, since Play updates
 the app. `scripts/release.sh` builds a release signed with a key
-from the environment and writes `update.json`; a GitHub release can serve it at the stable
+from the environment, writes `update.json` and signs it with minisign as `update.json.minisig`,
+which must be served beside it: the app refuses a manifest without a valid signature. A GitHub
+release can serve both at the stable
 `https://github.com/<owner>/<repo>/releases/latest/download/update.json`, any static host works.
+
+Desktop builds (not the `UNISEND_DEV` one) read the GitHub releases of `unisic/unisend` instead
+(`UNISEND_UPDATE_FEED` names another list, https or http to this machine), with the user agent
+"Unisend". A release counts for a platform only with its file (`Unisend-<version>-x86_64.AppImage`,
+`-windows-x64.zip`, `-macos-universal.zip`; the version comes from this name), `SHA256SUMS` and
+`SHA256SUMS.minisig`; prereleases count when the user turns on "Include test versions". The file is
+checked against the signed list, and against GitHub's own `digest` where it has one, then put in
+place (`src/backend/update/desktop.rs`): an AppImage is replaced by one rename, a plain binary
+(`install.sh`'s `~/.local/bin`, the Windows zip's folder) gets the binaries out of the downloaded
+AppImage or zip renamed over it, a macOS bundle is swapped for the new one. A copy in a folder the
+user cannot write says to update it the way it was installed. The new version starts when the
+user taps Restart. Once all of a release's jobs have uploaded, `scripts/sign-release.sh <tag>`
+writes, signs and uploads `SHA256SUMS`.
+
+The key: `feed::KEY` in `src/backend/update/feed.rs` is the public half (Ed25519 minisign; minisign
+2 needs `-E` to make one, its default kind is not read by the app); the secret half lives outside
+the repository, by default `~/.config/unisend/minisign.key`, read by both scripts
+(`UNISEND_MINISIGN_KEY` names another). Losing it, or changing `feed::KEY`, cuts every installed
+copy off from its updates. A test build may bake another public key with `UNISEND_UPDATE_KEY`.
 
 ## Tests
 

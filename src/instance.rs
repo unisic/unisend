@@ -37,7 +37,15 @@ pub(crate) fn claim(dir: &Path) -> Option<Claim> {
             return Some(Claim { lock: None, #[cfg(unix)] door: None });
         }
     };
-    match lock.try_lock() {
+    // A copy started by an update's Restart waits for the one that started it to end.
+    let wait = std::env::var_os(crate::backend::update::RESTARTED).is_some();
+    let end = std::time::Instant::now() + std::time::Duration::from_secs(30);
+    let mut locked = lock.try_lock();
+    while wait && matches!(locked, Err(std::fs::TryLockError::WouldBlock)) && std::time::Instant::now() < end {
+        std::thread::sleep(std::time::Duration::from_millis(100));
+        locked = lock.try_lock();
+    }
+    match locked {
         Ok(()) => {}
         Err(std::fs::TryLockError::WouldBlock) => {
             knock(dir);

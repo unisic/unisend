@@ -1,6 +1,7 @@
 #!/bin/bash
-# Builds a signed release APK and the update.json that announces it, into dist/<version>/.
-# Upload both; the app reads update.json at UNISEND_UPDATE_URL and fetches the APK it names.
+# Builds a signed release APK and the update.json that announces it, signed with minisign, into
+# dist/<version>/. Upload all three; the app reads update.json at UNISEND_UPDATE_URL, refuses it
+# without a valid update.json.minisig beside it, and fetches the APK it names.
 #
 # Usage: scripts/release.sh <versionName> [notes]
 #
@@ -12,6 +13,9 @@
 #       https://github.com/<owner>/<repo>/releases/latest/download/update.json
 #   UNISEND_APK_BASE     https folder the APK will be served from, e.g.
 #       https://github.com/<owner>/<repo>/releases/download/v<versionName>
+#   UNISEND_MINISIGN_KEY  the minisign secret key whose public half is `feed::KEY` in
+#       src/backend/update/feed.rs; default ~/.config/unisend/minisign.key. Keep a backup: a copy
+#       signed by another key is refused by every installed app. Needs `minisign`.
 #   ANDROID_NDK_HOME, cargo-ndk, and optionally KLIPY_API_KEY, as for any Android build.
 #
 # The version code is the commit count of HEAD, so every release must come from a newer commit.
@@ -23,6 +27,9 @@ for var in UNISEND_KEYSTORE UNISEND_KEYSTORE_PASSWORD UNISEND_KEY_ALIAS UNISEND_
     [ -n "${!var:-}" ] || { echo "$var is not set" >&2; exit 1; }
 done
 [ -f "$UNISEND_KEYSTORE" ] || { echo "no keystore at UNISEND_KEYSTORE" >&2; exit 1; }
+minisign_key=${UNISEND_MINISIGN_KEY:-$HOME/.config/unisend/minisign.key}
+[ -f "$minisign_key" ] || { echo "no minisign key at $minisign_key" >&2; exit 1; }
+command -v minisign >/dev/null || { echo "minisign is not installed" >&2; exit 1; }
 case "$UNISEND_UPDATE_URL$UNISEND_APK_BASE" in
     https://*https://*) ;;
     *) echo "UNISEND_UPDATE_URL and UNISEND_APK_BASE must be https" >&2; exit 1 ;;
@@ -46,6 +53,7 @@ cp "$apk" "$out/$apk_name"
 sum=$(sha256sum "$out/$apk_name" | cut -d' ' -f1)
 jq -n --argjson code "$code" --arg name "$name" --arg url "${UNISEND_APK_BASE%/}/$apk_name" --arg sha "$sum" --arg notes "$notes" \
     '{versionCode: $code, versionName: $name, url: $url, sha256: $sha, notes: $notes}' > "$out/update.json"
+minisign -S -s "$minisign_key" -m "$out/update.json" -t "Unisend $name"
 
 echo "versionCode $code, sha256 $sum"
-echo "upload $out/$apk_name to ${UNISEND_APK_BASE%/}/ and $out/update.json to $UNISEND_UPDATE_URL"
+echo "upload $out/$apk_name to ${UNISEND_APK_BASE%/}/, and $out/update.json with $out/update.json.minisig beside it to $UNISEND_UPDATE_URL"

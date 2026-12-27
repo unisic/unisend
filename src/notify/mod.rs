@@ -66,7 +66,6 @@ enum Req {
     /// Answered once every notification is closed.
     CloseAll(Option<tokio::sync::oneshot::Sender<()>>),
     /// A file was copied into Downloads.
-    #[cfg_attr(not(target_os = "linux"), expect(dead_code, reason = "only Linux says so"))]
     Downloaded(PathBuf),
 }
 

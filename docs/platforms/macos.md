@@ -3,6 +3,8 @@
 Status: in progress. The universal `.app` (arm64 and x86_64, both built for macOS 11.0) builds
 and runs on Apple silicon (macOS 27; the x86_64 half under Rosetta), and the unit tests pass
 there. CI's `.app` (the `build` workflow) is in the releases; it has not been opened on a Mac yet.
+Updates from inside the app (the release zip unpacked with `ditto`, `Unisend.app` swapped for the
+new one, `src/backend/update/desktop.rs`) are written and never run on a Mac.
 
 ## Build, run, bundle
 
