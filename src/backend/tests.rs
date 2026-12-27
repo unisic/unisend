@@ -2808,3 +2808,47 @@ async fn a_message_is_pinned_and_unpinned_and_others_pins_arrive() {
     let pins = wait_for(&mut seat, "bob's pin", pins_with(vec![from_bob.to_string()])).await;
     assert_eq!((pins.list[0].text.as_str(), pins.list[0].own), ("from bob", false));
 }
+
+/// A picture a bridge moved to a new file by an edit: `refind` reads the edit from the server and
+/// gives the new file; an edit by someone other than the sender does not count.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+#[ignore = "needs a local homeserver with JWT login, see module docs"]
+async fn refind_follows_the_senders_edit_to_a_new_file() {
+    use matrix_sdk::ruma::{OwnedMxcUri, events::room::message::ImageMessageEventContent};
+    let hs = std::env::var("MATRIX_TEST_HS").expect("MATRIX_TEST_HS");
+    let secret = std::env::var("MATRIX_TEST_JWT_SECRET").expect("MATRIX_TEST_JWT_SECRET");
+    let tag = tag();
+    let root = std::env::temp_dir().join(format!("beeper-gpui-moved-{tag}"));
+    let mut people = Vec::new();
+    for who in ["alice", "bob"] {
+        let client = Client::builder().homeserver_url(&hs).sqlite_store(root.join(who), None).build().await.unwrap();
+        let mut data = JsonObject::new();
+        data.insert("token".into(), jwt(&secret, &format!("{who}{tag}")).into());
+        client.matrix_auth().login_custom("org.matrix.login.jwt", data).unwrap().await.unwrap();
+        people.push(client);
+    }
+    let (alice, bob) = (&people[0], &people[1]);
+    let mut req = matrix_sdk::ruma::api::client::room::create_room::v3::Request::new();
+    req.invite = vec![bob.user_id().unwrap().to_owned()];
+    let room = alice.create_room(req).await.unwrap();
+    let room_id = room.room_id().to_owned();
+    bob.join_room_by_id(&room_id).await.unwrap();
+    let bob_room = bob.get_room(&room_id).unwrap();
+
+    let picture = |mxc: &str| MessageType::Image(ImageMessageEventContent::plain("cat.jpg".into(), OwnedMxcUri::from(mxc)));
+    let sent = room.send(RoomMessageEventContent::new(picture("mxc://localhost/old"))).await.unwrap().response.event_id;
+    let id = sent.to_string();
+    let was = content(&picture("mxc://localhost/old")).0.expect("a picture");
+    let rooms = [room_id.clone()];
+
+    let theirs = RoomMessageEventContent::new(picture("mxc://localhost/theirs")).make_replacement(ReplacementMetadata::new(sent.clone(), None));
+    bob_room.send(theirs).await.unwrap();
+    assert!(refind(alice, &rooms, &id, &was).await.is_none(), "an edit by someone else moved the file");
+
+    let own = RoomMessageEventContent::new(picture("mxc://localhost/new")).make_replacement(ReplacementMetadata::new(sent.clone(), None));
+    room.send(own).await.unwrap();
+    let now = refind(alice, &rooms, &id, &was).await.expect("the sender's edit");
+    assert!(now.same_files(&content(&picture("mxc://localhost/new")).0.unwrap()));
+    assert!(moved(&id, was.clone()).same_files(&now), "a later fetch of the old file goes to the new one");
+    assert!(moved(&id, now.clone()).same_files(&now), "once the timeline has the edit, its media stands");
+}

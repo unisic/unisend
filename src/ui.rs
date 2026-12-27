@@ -367,7 +367,7 @@ pub struct BeeperApp {
     /// Link previews whose GIF came past `MAX_MOVING_THUMBS`: asked for as stills.
     stills: HashSet<String>,
     thumb_order: VecDeque<String>,
-    /// Pictures whose thumbnail failed, at most `MAX_THUMBS`; a tap asks again.
+    /// Pictures whose thumbnail failed; a tap asks again.
     thumb_failed: HashSet<String>,
     /// Each kept thumbnail's pixel size, which lays out a picture whose event gives no size or a
     /// wrong one (`true_dims`). Kept and let go with `thumbs`.
@@ -999,7 +999,8 @@ impl BeeperApp {
                 }
             }
             Ev::ThumbFailed(id) => {
-                if self.asked.contains(&id) && self.thumb_failed.len() < MAX_THUMBS {
+                // Bounded as `asked` is: ids of the open chat, cleared with it.
+                if self.asked.contains(&id) {
                     self.thumb_failed.insert(id);
                     cx.notify();
                 }
@@ -1909,9 +1910,14 @@ impl BeeperApp {
                             media.size.filter(|&s| s > 0).filter(|_| !video).map(|size| div().text_size(fs(12.)).font_features(tabular()).child(file_size(size))),
                         ),
                     ),
-                    None if self.thumb_failed.contains(&m.id) => el.child(
-                        v_flex().size_full().gap_1().items_center().justify_center().opacity(0.7).child(Icon::new(IconName::CircleAlert).size_6()).child(div().text_size(fs(12.)).child(t!("Not available"))),
-                    ),
+                    None if self.thumb_failed.contains(&m.id) => {
+                        let p = Palette::of(cx);
+                        el.bg(p.warning_bg).child(
+                            v_flex().size_full().gap_1().items_center().justify_center().text_color(p.warning).child(Icon::new(IconName::CircleAlert).size_6()).child(
+                                div().text_size(fs(13.)).font_weight(FontWeight::MEDIUM).child(t!("Not available")),
+                            ),
+                        )
+                    }
                     None => el.child(
                         div().size_full().flex().items_center().justify_center().opacity(0.5).child(
                             Icon::new(if video { IconName::Video } else { IconName::Image }).size_6(),

@@ -524,9 +524,8 @@ impl BeeperApp {
     pub(super) fn view_failed(&mut self, id: &str, error: String, cx: &mut Context<Self>) {
         let open = self.viewer.as_ref().is_some_and(|(open, _)| open == id);
         if open {
-            self.note(error.clone(), false, cx);
+            cx.notify();
         }
-        // Kept for the open one too, so turning away and back says it again.
         if (open || self.zoom.near.iter().any(|(near, _)| near == id)) && self.zoom.failed.iter().all(|(f, _)| f != id) {
             self.zoom.failed.push((id.to_owned(), error));
         }
@@ -593,12 +592,6 @@ impl BeeperApp {
         // Its bubble is followed from the next frame that paints it.
         self.zoom.home = Some(Home { id: to.clone(), bounds: Bounds::default(), radius: 0., frame: u64::MAX });
         self.viewer = Some((to.clone(), had.clone().flatten()));
-        if let Some((_, error)) = self.zoom.failed.iter().find(|(id, _)| *id == to) {
-            self.note(error.clone(), false, cx);
-        } else if self.zoom.note.is_some() {
-            // The last picture's failure is not this one's.
-            self.zoom.note = None;
-        }
         if had.is_none()
             && let Some(media) = self.msgs.iter().find(|m| m.id == to).and_then(|m| m.media.clone())
         {
@@ -1144,6 +1137,7 @@ impl BeeperApp {
         let thumb = self.thumbs.get(&id).cloned().or_else(|| self.stand_in(&id));
         // The thumbnail stands in until the full picture arrives.
         let picture = full.clone().or_else(|| thumb.clone());
+        let failed = self.zoom.failed.iter().find(|(f, _)| *f == id).map(|(_, error)| SharedString::from(error.clone()));
         if live && !self.focus.is_focused(window) {
             // Left and Right reach the app, not the text field under the picture.
             window.focus(&self.focus, cx);
@@ -1416,7 +1410,26 @@ impl BeeperApp {
                 })
                 .children(sides)
                 .children(layers)
-                .when(live && picture.is_none(), |el| el.child(div().absolute().inset_0().flex().items_center().justify_center().child(t!("Loading…"))))
+                .when(live && picture.is_none() && failed.is_none(), |el| el.child(div().absolute().inset_0().flex().items_center().justify_center().child(t!("Loading…"))))
+                // Said on the picture itself while it is open: a notice in the chat list goes
+                // unseen behind the viewer.
+                .when_some(failed.filter(|_| live), |el, error| {
+                    el.child(div().absolute().inset_0().flex().items_center().justify_center().px(px(GUTTER)).child(
+                        v_flex()
+                            .max_w(px((screen.0 - 2. * GUTTER).min(420.)))
+                            .items_center()
+                            .gap(px(GAP))
+                            .px(px(20.))
+                            .py(px(16.))
+                            .rounded(px(RADIUS))
+                            .bg(palette.warning_bg)
+                            .text_color(palette.warning)
+                            .text_size(fs(15.))
+                            .text_center()
+                            .child(Icon::new(IconName::CircleAlert).size_8())
+                            .child(error),
+                    ))
+                })
                 .when(chrome > 0., |el| el.child(top_bar))
                 .child(bottom_bar)
                 .into_any_element(),

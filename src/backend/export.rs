@@ -4,11 +4,12 @@
 use std::path::PathBuf;
 
 use matrix_sdk::Client;
+use matrix_sdk::ruma::OwnedRoomId;
 use tokio::sync::mpsc;
 
 use crate::i18n::t;
 
-use super::{Ev, Media, save_media};
+use super::{Ev, Media, gone, moved, refind, save_media};
 
 /// What the user wants done with the file once it is here.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -20,9 +21,10 @@ pub enum Export {
 }
 
 /// Downloads into the media cache, one directory per event as `Cmd::Fetch` does, and says where.
-pub(super) async fn run(client: Client, ev: mpsc::Sender<Ev>, dir: PathBuf, generation: u64, id: String, media: Media, what: Export) {
+/// A file the server no longer has is looked for in the message's newest edit, as the viewer does.
+pub(super) async fn run(client: Client, ev: mpsc::Sender<Ev>, dir: PathBuf, generation: u64, id: String, media: Media, what: Export, rooms: Vec<OwnedRoomId>) {
     let saved = async {
-        let bytes = super::file(&client, &media, false).await?;
+        let bytes = or_moved!(&client, &rooms, &id, media.clone(), |media| super::file(&client, &media, false).await)?;
         save_media(&dir, generation, &id, &media.name, &bytes)
     };
     let path = match saved.await {

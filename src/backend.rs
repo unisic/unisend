@@ -2,7 +2,7 @@
 //! talks to it only through two bounded channels (`Cmd` in, `Ev` out).
 
 use std::{
-    collections::{BTreeSet, HashMap},
+    collections::{BTreeSet, HashMap, VecDeque},
     path::{Path, PathBuf},
     sync::{
         Arc, Mutex,
@@ -811,11 +811,124 @@ impl Media {
     }
 }
 
-/// What the viewer says when a picture does not come: the server's "not found" plainly, else
-/// the error.
+/// The server answered that the file is not there (404 `M_NOT_FOUND`).
+fn gone(e: &anyhow::Error) -> bool {
+    e.downcast_ref::<matrix_sdk::Error>().and_then(matrix_sdk::Error::client_api_error_kind).is_some_and(|kind| matches!(kind, ErrorKind::NotFound))
+}
+
+/// Files that moved: a message's event ID, the media it had, and the media its newest edit points
+/// at, found by `refind` for an edit the timeline has not shown. Newest last, at most `MAX_MOVED`.
+static MOVED: Mutex<VecDeque<(String, Media, Media)>> = Mutex::new(VecDeque::new());
+const MAX_MOVED: usize = 64;
+
+/// The media to fetch for a message: where `refind` found it moved, else as the message has it.
+/// Only while the message still has the file that moved: once the timeline shows the edit, its
+/// own media wins.
+fn moved(id: &str, media: Media) -> Media {
+    let list = MOVED.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    list.iter().find(|(k, old, _)| k == id && old.same_files(&media)).map_or(media, |(_, _, now)| now.clone())
+}
+
+/// The file of a message's newest edit, read from the server, for a file the server no longer
+/// has. WhatsApp's bridge moves a picture to a new file (its HD copy, a re-upload) and edits the
+/// message to it; the old URL then answers 404 "media was likely replaced". That edit may not
+/// have reached the timeline. Only an edit by the message's own sender counts, as in the
+/// timeline. Two requests: the event, and its newest 20 replacements.
+async fn refind(client: &Client, rooms: &[OwnedRoomId], id: &str, was: &Media) -> Option<Media> {
+    use matrix_sdk::room::{IncludeRelations, RelationsOptions};
+    use matrix_sdk::ruma::events::relation::RelationType;
+    let event_id = EventId::parse(id).ok()?;
+    let mut last = None;
+    for room in rooms.iter().filter_map(|room| client.get_room(room)) {
+        let original = match room.load_or_fetch_event(&event_id, None).await {
+            Ok(original) => original,
+            Err(e) => {
+                last = Some(e);
+                continue;
+            }
+        };
+        let Some(sender) = original.raw().get_field::<OwnedUserId>("sender").ok().flatten() else {
+            log::info!("moved media: the message has no sender");
+            return None;
+        };
+        let opts = RelationsOptions {
+            include_relations: IncludeRelations::RelationsOfType(RelationType::Replacement),
+            limit: Some(UInt::from(20u32)),
+            ..Default::default()
+        };
+        // Newest first: the default direction is backwards.
+        let edits = match room.relations(event_id.clone(), opts).await {
+            Ok(edits) => edits,
+            Err(e) => {
+                log::info!("moved media: the edits did not come: {}", error_kind(&e));
+                return None;
+            }
+        };
+        let (mut unread, mut others) = (0, 0);
+        let now = edits.chunk.iter().find_map(|edit| {
+            let Ok(AnySyncTimelineEvent::MessageLike(AnySyncMessageLikeEvent::RoomMessage(SyncMessageLikeEvent::Original(e)))) = edit.raw().deserialize() else {
+                unread += 1;
+                return None;
+            };
+            let Some(Relation::Replacement(r)) = &e.content.relates_to else { return None };
+            if e.sender != sender {
+                others += 1;
+                return None;
+            }
+            content(&r.new_content.msgtype).0
+        });
+        let found = edits.chunk.len();
+        let Some(now) = now else {
+            log::info!("moved media: no edit with a file among {found}, {unread} unreadable, {others} by someone else");
+            return None;
+        };
+        let now = Media { looped: was.looped, once: was.once, ..now };
+        if now.kind != was.kind || now.same_files(was) {
+            log::info!("moved media: the newest edit has the same file, or another kind");
+            return None;
+        }
+        log::info!("moved media: found in an edit the timeline had not shown");
+        let mut list = MOVED.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        list.retain(|(k, _, _)| k != id);
+        if list.len() >= MAX_MOVED {
+            list.pop_front();
+        }
+        list.push_back((id.to_owned(), was.clone(), now.clone()));
+        return Some(now);
+    }
+    match last {
+        Some(e) => log::info!("moved media: the message did not come: {}", error_kind(&e)),
+        None => log::info!("moved media: no open chat has the message"),
+    }
+    None
+}
+
+/// The kind of an SDK error, for a log: the server's error code, else the error's type, never its
+/// text (which can carry IDs and URLs).
+fn error_kind(e: &matrix_sdk::Error) -> String {
+    match e.client_api_error_kind() {
+        Some(kind) => format!("{kind:?}"),
+        None => std::any::type_name_of_val(e).to_owned(),
+    }
+}
+
+/// Runs `$get` on a message's media; when the server no longer has the file, once more on the
+/// file of the message's newest edit (`refind`). A macro: an async closure is not `Send`.
+macro_rules! or_moved {
+    ($client:expr, $rooms:expr, $id:expr, $media:expr, |$m:ident| $get:expr) => {{
+        let $m = moved($id, $media);
+        match $get {
+            Err(e) if gone(&e) => match refind($client, $rooms, $id, &$m).await {
+                Some($m) => $get,
+                None => Err(e),
+            },
+            got => got,
+        }
+    }};
+}
+
 fn view_failed(e: &anyhow::Error) -> String {
-    let gone = e.downcast_ref::<matrix_sdk::Error>().and_then(matrix_sdk::Error::client_api_error_kind).is_some_and(|kind| matches!(kind, ErrorKind::NotFound));
-    if gone {
+    if gone(e) {
         t!("This picture is no longer on the server. The sender's network may have replaced or removed it.").to_owned()
     } else {
         t!("Could not load the image: {error}", error = format!("{e:#}"))
@@ -1777,26 +1890,31 @@ impl State {
                 }
             }
             Cmd::Thumbs(wanted) => {
+                let rooms: Arc<[OwnedRoomId]> = self.opens().map(|open| open.room.clone()).collect();
                 for (id, media) in wanted {
                     let client = self.client()?.clone();
+                    let rooms = rooms.clone();
                     let (ev, permits) = (self.ev.clone(), self.fetches.clone());
                     let (dir, generation) = (media_dir(&self.dir), media_generation());
                     tokio::spawn(async move {
                         let Ok(_permit) = permits.acquire().await else { return };
-                        let looped = match media.kind == MediaKind::Video && media.looped {
-                            true => looping(&client, &media, &id, &dir, generation).await.unwrap_or_else(|e| {
-                                log::debug!("loop: {e:#}");
-                                None
-                            }),
-                            false => None,
-                        };
-                        let made = if looped.is_some() {
-                            Ok(looped)
-                        } else if media.kind == MediaKind::Video && media.thumb.is_none() {
-                            poster(&client, &media, &id, &dir, generation).await
-                        } else {
-                            thumbnail(&client, &media).await
-                        };
+                        let made = or_moved!(&client, &rooms, &id, media, |media| async {
+                            let looped = match media.kind == MediaKind::Video && media.looped {
+                                true => looping(&client, &media, &id, &dir, generation).await.unwrap_or_else(|e| {
+                                    log::debug!("loop: {e:#}");
+                                    None
+                                }),
+                                false => None,
+                            };
+                            if looped.is_some() {
+                                Ok(looped)
+                            } else if media.kind == MediaKind::Video && media.thumb.is_none() {
+                                poster(&client, &media, &id, &dir, generation).await
+                            } else {
+                                thumbnail(&client, &media).await
+                            }
+                        }
+                        .await);
                         match made {
                             Ok(Some(bytes)) => {
                                 let _ = ev.send(Ev::Thumb(id, bytes)).await;
@@ -1834,10 +1952,11 @@ impl State {
             Cmd::View(id, media) => {
                 let client = self.client()?.clone();
                 let ev = self.ev.clone();
+                let rooms: Vec<OwnedRoomId> = self.opens().map(|open| open.room.clone()).collect();
                 tokio::spawn(async move {
                     let bytes = async {
                         // View-once media stays out of the on-disk media cache.
-                        let bytes = file(&client, &media, !media.once).await?;
+                        let bytes = or_moved!(&client, &rooms, &id, media, |media| file(&client, &media, !media.once).await)?;
                         tokio::task::spawn_blocking(move || shrink(&bytes, VIEW_PX)).await?
                     };
                     let _ = match bytes.await {
@@ -1870,10 +1989,11 @@ impl State {
             Cmd::Fetch(id, media) => {
                 let client = self.client()?.clone();
                 let (ev, dir, generation) = (self.ev.clone(), media_dir(&self.dir), media_generation());
+                let rooms: Vec<OwnedRoomId> = self.opens().map(|open| open.room.clone()).collect();
                 tokio::spawn(async move {
                     let saved = async {
                         // From the media cache where auto-download put it; view-once media stays out.
-                        let bytes = file(&client, &media, !media.once).await?;
+                        let bytes = or_moved!(&client, &rooms, &id, media.clone(), |media| file(&client, &media, !media.once).await)?;
                         save_media(&dir, generation, &id, &media.name, &bytes)
                     };
                     let path = match saved.await {
@@ -2254,7 +2374,8 @@ impl State {
             Cmd::People(ask) => rooms::handle(self.client()?.clone(), self.api().ok(), self.rooms.clone(), self.ev.clone(), ask),
             Cmd::Export(id, media, what) => {
                 let (client, ev, dir) = (self.client()?.clone(), self.ev.clone(), media_dir(&self.dir));
-                tokio::spawn(export::run(client, ev, dir, media_generation(), id, media, what));
+                let rooms: Vec<OwnedRoomId> = self.opens().map(|open| open.room.clone()).collect();
+                tokio::spawn(export::run(client, ev, dir, media_generation(), id, media, what, rooms));
             }
             Cmd::GifSearch { query, page } => gifs::search(self.http.clone(), self.ev.clone(), query, page),
             Cmd::GifStop => gifs::stop(),
