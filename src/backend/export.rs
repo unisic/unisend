@@ -18,6 +18,8 @@ pub enum Export {
     Share,
     /// A picture onto the clipboard.
     Copy,
+    /// The file itself onto the clipboard, for a file manager or another app to paste.
+    CopyFile,
 }
 
 /// Downloads into the media cache, one directory per event as `Cmd::Fetch` does, and says where.

@@ -84,10 +84,11 @@ peaks (8 KB), and the app keeps the bars and gain of the last 64 messages (under
 A video plays in the app's own player over the window (src/ui/video/linux.rs): `playbin` decodes,
 `videoconvert`, `videoflip` (turns an upright phone video by its orientation tag), `videoscale` and
 `appsink` hand each frame over as BGRA, and the newest is drawn as a picture. Play and pause (click,
-Space or K), seek on the bar, Left and Right skip 5 s, a double click on the left or right third
-skips 10 s (each further click 10 s more, with the total shown on that side), the speed button steps
+Space or K), seek on the bar, Left and Right skip 5 s, a double click or F goes full screen, the speed button steps
 through 1x, 1.5x and 2x (`scaletempo` keeps the pitch, as in voice notes; every seek carries the
-rate, which a plain seek would reset), M or the speaker mutes, Esc or the X closes. A bridged GIF
+rate, which a plain seek would reset), M or the speaker mutes, Esc leaves full screen or closes, as does the X. Save (to Downloads) and Copy
+video (the file onto the clipboard as `text/uri-list` and `x-special/gnome-copied-files`, so a file
+manager or a chat pastes the video) sit in the bar and under the right button. A bridged GIF
 loops without sound and has no speed button. A video GStreamer cannot decode (a codec its plugins lack) closes
 the player and opens in the system's app, as before.
 

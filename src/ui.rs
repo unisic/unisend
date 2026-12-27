@@ -5853,6 +5853,8 @@ impl BeeperApp {
                 let attach_menu = self.render_attach_menu(window, cx);
                 let keys_sheet = self.render_keys_sheet(window, cx);
                 let sheet = self.render_message_menu(window, cx).or(chat_sheet).or(attach_menu).or(keys_sheet);
+                // The viewer's right-click menu opens over it.
+                let (sheet, over_viewer) = if self.viewer.is_some() { (None, sheet) } else { (sheet, None) };
                 // Its own layer over the menu's, so it can rise while the menu fades.
                 let emoji_sheet = self.render_emoji_sheet(window, cx);
                 let gallery = self.render_gallery(window, cx);
@@ -5877,6 +5879,7 @@ impl BeeperApp {
                     .children(self.render_forward_layers(window, cx))
                     .children(self.render_people(window, cx))
                     .children(viewer)
+                    .children(over_viewer)
                     .children(self.video.clone())
                     .children(self.render_confirm(window, cx))
                     .children(verify)

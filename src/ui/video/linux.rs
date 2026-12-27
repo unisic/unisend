@@ -1,7 +1,8 @@
 //! The desktop's video player on Linux, through the system's GStreamer: `playbin` decodes, an
 //! `appsink` hands each frame over as BGRA, and the newest one is drawn as a picture filling the
 //! window. Play and pause, seek, mute, speed, and close with Esc or the X, as the Android player has
-//! them; a double click on either side skips 10 s, each further click another 10 s.
+//! them; as in a desktop player, a double click or F goes full screen, and Save and Copy video are
+//! in the bar and under the right button.
 //!
 //! Cost while open: one decoded frame waits for the screen (width x height x 4 bytes, 8 MB at
 //! 1080p) and one is on it as a texture; each new frame replaces both, so a video at 30 frames a
@@ -29,10 +30,10 @@ use crate::ui::{BeeperApp, fs, length};
 const TICK: Duration = Duration::from_millis(8);
 /// What the arrow keys skip.
 const SKIP: Duration = Duration::from_secs(5);
-/// What a double click on either side skips.
-const CLICK_SKIP: Duration = Duration::from_secs(10);
 /// How long the skip label stays after the last skip.
 const SKIP_SHOWN: Duration = Duration::from_millis(600);
+/// How long what Save or Copy did stays said.
+const SAID_SHOWN: Duration = Duration::from_secs(3);
 
 /// A decoded frame: BGRA rows without padding.
 struct Picture {
@@ -46,6 +47,7 @@ pub(in crate::ui) struct Player {
     newest: Arc<Mutex<Option<Picture>>>,
     shown: Option<Arc<RenderImage>>,
     path: PathBuf,
+    name: String,
     mime: Option<String>,
     looped: bool,
     playing: bool,
@@ -57,6 +59,12 @@ pub(in crate::ui) struct Player {
     speed: usize,
     /// What the skips of the current run moved, in ms (negative back), and when the last one was.
     skipped: Option<(i64, Instant)>,
+    /// What Save or Copy did, and when.
+    said: Option<(SharedString, Instant)>,
+    /// Where the right button opened the menu.
+    menu: Option<Point<Pixels>>,
+    /// The player made the window full screen, and undoes it when it closes.
+    full: bool,
     focus: FocusHandle,
     focused: bool,
     app: WeakEntity<BeeperApp>,
@@ -81,6 +89,7 @@ pub(super) fn open(path: &Path, media: &Media, app: WeakEntity<BeeperApp>, cx: &
             newest,
             shown: None,
             path: path.to_owned(),
+            name: media.name.clone(),
             mime: media.mime.clone(),
             looped: media.looped,
             playing: true,
@@ -89,6 +98,9 @@ pub(super) fn open(path: &Path, media: &Media, app: WeakEntity<BeeperApp>, cx: &
             scrub: None,
             speed: 0,
             skipped: None,
+            said: None,
+            menu: None,
+            full: false,
             focus: cx.focus_handle(),
             focused: false,
             app,
@@ -206,6 +218,10 @@ impl Player {
             self.skipped = None;
             changed = true;
         }
+        if self.said.as_ref().is_some_and(|(_, at)| at.elapsed() >= SAID_SHOWN) {
+            self.said = None;
+            changed = true;
+        }
         if changed {
             cx.notify();
         }
@@ -274,28 +290,74 @@ impl Player {
         cx.notify();
     }
 
-    /// A click on the picture plays or pauses; a second quick one on either side takes that back
-    /// and skips instead, and each one after skips again.
-    fn clicked(&mut self, e: &ClickEvent, window: &Window, cx: &mut Context<Self>) {
-        let (x, width) = (e.position().x, window.viewport_size().width);
-        let side = if x < width * 0.35 { Some(false) } else if x > width * 0.65 { Some(true) } else { None };
-        match (side, e.click_count()) {
-            (Some(forward), count) if count >= 2 && !self.looped => {
-                if count == 2 {
-                    self.toggle(cx);
-                }
-                self.skip(CLICK_SKIP, forward, cx);
-            }
-            _ => self.toggle(cx),
+    /// A click on the picture plays or pauses; a double click takes that back and goes full
+    /// screen or back. A click with the menu open only closes it.
+    fn clicked(&mut self, e: &ClickEvent, window: &mut Window, cx: &mut Context<Self>) {
+        if self.menu.take().is_some() {
+            return cx.notify();
         }
+        match e.click_count() {
+            1 => self.toggle(cx),
+            2 => {
+                self.toggle(cx);
+                self.fullscreen(window, cx);
+            }
+            _ => {}
+        }
+    }
+
+    fn fullscreen(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if window.is_fullscreen() && !self.full {
+            // Full screen before the video: the user's own, left as it is.
+            return;
+        }
+        window.toggle_fullscreen();
+        self.full = !self.full;
+        cx.notify();
+    }
+
+    /// Saves the file, which is already here, and says where.
+    fn save(&mut self, cx: &mut Context<Self>) {
+        self.menu = None;
+        let (path, name, mime) = (self.path.clone(), self.name.clone(), self.mime.clone());
+        let saving = cx.background_spawn(async move { crate::save_file(&path, &name, mime.as_deref()) });
+        cx.spawn(async move |this, cx| {
+            let done = saving.await;
+            let _ = this.update(cx, |player, cx| {
+                let text = match done {
+                    Ok(place) => t!("Saved to {place}", place = place),
+                    Err(e) => {
+                        log::warn!("save: {e}");
+                        t!("Could not save the file.").to_owned()
+                    }
+                };
+                player.said = Some((text.into(), Instant::now()));
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    /// Puts the file on the clipboard, for a file manager or a chat to paste.
+    fn copy(&mut self, cx: &mut Context<Self>) {
+        self.menu = None;
+        cx.write_clipboard(gpui::ClipboardKind::Standard, ClipboardItem { entries: vec![ClipboardEntry::ExternalPaths(ExternalPaths([self.path.clone()].into_iter().collect()))] });
+        self.said = Some((t!("Video copied").into(), Instant::now()));
+        cx.notify();
     }
 
     /// `window` is the one being drawn when a click or key closes; a timer has none leased, and
     /// then every window is reached without it.
-    fn close(&mut self, window: Option<&mut Window>, cx: &mut Context<Self>) {
+    fn close(&mut self, mut window: Option<&mut Window>, cx: &mut Context<Self>) {
         let _ = self.playbin.set_state(gst::State::Null);
         if let Some(shown) = self.shown.take() {
-            cx.drop_image(shown, window);
+            cx.drop_image(shown, window.as_deref_mut());
+        }
+        if std::mem::take(&mut self.full)
+            && let Some(window) = window
+            && window.is_fullscreen()
+        {
+            window.toggle_fullscreen();
         }
         let _ = self.app.update(cx, |app, cx| {
             app.video = None;
@@ -305,7 +367,13 @@ impl Player {
 
     fn on_key(&mut self, e: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         match e.keystroke.key.as_str() {
+            "escape" if self.menu.is_some() => {
+                self.menu = None;
+                cx.notify();
+            }
+            "escape" if self.full => self.fullscreen(window, cx),
             "escape" => self.close(Some(window), cx),
+            "f" => self.fullscreen(window, cx),
             "space" | "k" => self.toggle(cx),
             "m" => self.mute(cx),
             "left" => self.skip(SKIP, false, cx),
@@ -462,7 +530,46 @@ impl Render for Player {
             .child(
                 button("video-mute", if self.muted { IconName::VolumeX } else { IconName::Volume2 }, if self.muted { t!("Unmute") } else { t!("Mute") })
                     .on_click(cx.listener(|player, _, _, cx| player.mute(cx))),
+            )
+            .child(button("video-save", IconName::Download, t!("Save")).on_click(cx.listener(|player, _, _, cx| player.save(cx))))
+            .child(button("video-copy", IconName::Copy, t!("Copy video")).on_click(cx.listener(|player, _, _, cx| player.copy(cx))))
+            .child(
+                button("video-full", if self.full { IconName::Minimize } else { IconName::Maximize }, if self.full { t!("Exit full screen") } else { t!("Full screen") })
+                    .on_click(cx.listener(|player, _, window, cx| player.fullscreen(window, cx))),
             );
+        let palette = crate::Palette::of(cx);
+        let item = |id: &'static str, icon: IconName, label: &'static str| {
+            h_flex()
+                .id(id)
+                .gap(px(10.))
+                .px(px(12.))
+                .h(px(36.))
+                .rounded(px(6.))
+                .cursor_pointer()
+                .hover(|el| el.bg(palette.lifted))
+                .child(Icon::new(icon).size_4())
+                .child(label)
+        };
+        let menu = self.menu.map(|at| {
+            deferred(
+                anchored().position(at).snap_to_window_with_margin(px(8.)).child(
+                    div()
+                        .id("video-menu")
+                        .occlude()
+                        .min_w(px(180.))
+                        .p(px(4.))
+                        .rounded(px(8.))
+                        .bg(palette.raised)
+                        .border_1()
+                        .border_color(palette.rule)
+                        .text_color(palette.text)
+                        .text_size(fs(14.))
+                        .shadow_lg()
+                        .child(item("video-menu-save", IconName::Download, t!("Save")).on_click(cx.listener(|player, _, _, cx| player.save(cx))))
+                        .child(item("video-menu-copy", IconName::Copy, t!("Copy video")).on_click(cx.listener(|player, _, _, cx| player.copy(cx)))),
+                ),
+            )
+        });
 
         div()
             .id("video-player")
@@ -477,6 +584,10 @@ impl Render for Player {
                     .id("video-picture")
                     .size_full()
                     .on_click(cx.listener(|player, e: &ClickEvent, window, cx| player.clicked(e, window, cx)))
+                    .on_mouse_down(MouseButton::Right, cx.listener(|player, e: &MouseDownEvent, _, cx| {
+                        player.menu = Some(e.position);
+                        cx.notify();
+                    }))
                     .children(self.shown.clone().map(|shown| img(ImageSource::Render(shown)).size_full().object_fit(ObjectFit::Contain))),
             )
             .child(div().absolute().top(px(12.)).right(px(12.)).occlude().child(button("video-close", IconName::X, t!("Close")).on_click(cx.listener(|player, _, window, cx| player.close(Some(window), cx)))))
@@ -486,7 +597,13 @@ impl Render for Player {
                 let row = h_flex().absolute().inset_0().items_center().px(px(40.));
                 if ms < 0 { row.justify_start() } else { row.justify_end() }.child(pill)
             }))
+            .children(self.said.as_ref().map(|(text, _)| {
+                h_flex().absolute().top(px(20.)).left_0().right_0().justify_center().child(
+                    div().px(px(14.)).py(px(8.)).rounded_full().bg(black().opacity(0.6)).text_color(white()).text_size(fs(14.)).child(text.clone()),
+                )
+            }))
             .child(controls)
+            .children(menu)
     }
 }
 

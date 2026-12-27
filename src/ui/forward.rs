@@ -263,7 +263,7 @@ impl BeeperApp {
         cx.notify();
     }
 
-    fn toast(&mut self, text: SharedString, undo: Option<Vec<String>>, cx: &mut Context<Self>) {
+    pub(super) fn toast(&mut self, text: SharedString, undo: Option<Vec<String>>, cx: &mut Context<Self>) {
         self.fwd.epoch += 1;
         let epoch = self.fwd.epoch;
         self.fwd.toast = Some(Toast { text, undo, epoch });

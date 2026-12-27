@@ -5,6 +5,9 @@
 //! A fitted picture follows a finger: sideways to the chat's previous or next picture, up or down
 //! to close. A tap shows or hides the bars with the sender and the actions.
 //!
+//! With a mouse it works as a desktop viewer does: the bars stay, the wheel zooms, a click beside
+//! the picture closes, arrows on the sides page, and the right button opens the message's menu.
+//!
 //! A chat's or a person's profile picture opens here too, on its own: named after them, without
 //! paging or actions.
 
@@ -773,7 +776,12 @@ impl BeeperApp {
         }
     }
 
+    /// Said on the picture while the viewer is open, else at the foot of the chat, where an act
+    /// from a message's menu shows what it did.
     fn note(&mut self, text: impl Into<SharedString>, lasts: bool, cx: &mut Context<Self>) {
+        if self.viewer.is_none() {
+            return self.toast(text.into(), None, cx);
+        }
         self.zoom.epoch += 1;
         let epoch = self.zoom.epoch;
         self.zoom.note = Some((text.into(), epoch));
@@ -828,6 +836,10 @@ impl BeeperApp {
                 crate::share_file(&path, mime.as_deref());
                 cx.notify();
             }
+            Export::CopyFile => {
+                cx.write_clipboard(gpui::ClipboardKind::Standard, ClipboardItem { entries: vec![gpui::ClipboardEntry::ExternalPaths(gpui::ExternalPaths([path].into_iter().collect()))] });
+                self.note(t!("Video copied"), true, cx);
+            }
             Export::Copy => {
                 let copying = cx.background_spawn(async move { as_png(&path) });
                 cx.spawn(async move |this, cx| {
@@ -868,6 +880,18 @@ impl BeeperApp {
             return;
         }
         let reduce = cx.reduce_motion();
+        if !base::is_mobile() {
+            let (p, r) = (at - self.zoom.origin, self.zoom.drawn);
+            let on_picture = (f32::from(p.x) - r.x).abs() <= r.w / 2. && (f32::from(p.y) - r.y).abs() <= r.h / 2.;
+            if !on_picture && !self.zoom.zoomed_in() {
+                self.zoom.tap = None;
+                return self.dismiss_viewer(true, cx);
+            }
+            if self.zoom.tapped(at, reduce) {
+                cx.notify();
+            }
+            return;
+        }
         // Not window.request_animation_frame(): outside render it has no view and panics; the
         // render this notify causes keeps asking for frames while the zoom glides.
         if self.zoom.tapped(at, reduce) {
@@ -896,7 +920,8 @@ impl BeeperApp {
         let reduce = cx.reduce_motion();
         let delta = e.delta.pixel_delta(px(20.), Size::default());
         let (dx, dy) = (f32::from(delta.x), f32::from(delta.y));
-        if e.modifiers.control || e.modifiers.platform {
+        // A mouse's wheel zooms, as in a desktop viewer; on a phone it takes the Ctrl key.
+        if e.modifiers.control || e.modifiers.platform || !base::is_mobile() {
             self.zoom.zoom_by(e.position, (dy * WHEEL_ZOOM).exp(), reduce);
         } else if self.zoom.pull.is_some() || (e.touch_phase == TouchPhase::Started && !self.zoom.zoomed_in()) {
             // A wheel and the glide after a fling have no start, so neither turns nor closes.
@@ -1257,6 +1282,27 @@ impl BeeperApp {
                 .child(Icon::new(icon).size_6())
                 .child(div().text_size(fs(12.)).child(label))
         };
+        let mobile = base::is_mobile();
+        let close = div()
+            .id("viewer-close")
+            .size(px(TAP))
+            .flex()
+            .flex_none()
+            .items_center()
+            .justify_center()
+            .rounded_full()
+            .cursor_pointer()
+            .when(!mobile, |el| el.hover(|s| s.bg(shade)).tooltip(|window, cx| component::tooltip::Tooltip::new(t!("Close")).build(window, cx)))
+            .active(|s| s.bg(shade))
+            // A phone goes back; a desktop viewer closes from its corner.
+            .child(Icon::new(if mobile { IconName::ArrowLeft } else { IconName::X }).size_6())
+            .when(interactive, |el| {
+                el.on_click(cx.listener(|this, _, _, cx| {
+                    cx.stop_propagation();
+                    this.dismiss_viewer(true, cx);
+                }))
+            });
+        let (lead, trail) = if mobile { (Some(close), None) } else { (None, Some(close)) };
         let top_bar = h_flex()
             .absolute()
             .top_0()
@@ -1268,33 +1314,16 @@ impl BeeperApp {
             .gap(px(6.))
             .bg(scrim)
             .opacity(chrome)
-            .child(
-                div()
-                    .id("viewer-close")
-                    .size(px(TAP))
-                    .flex()
-                    .flex_none()
-                    .items_center()
-                    .justify_center()
-                    .rounded_full()
-                    .cursor_pointer()
-                    .when(!base::is_mobile(), |el| el.hover(|s| s.bg(shade)))
-                    .active(|s| s.bg(shade))
-                    .child(Icon::new(IconName::ArrowLeft).size_6())
-                    .when(interactive, |el| {
-                        el.on_click(cx.listener(|this, _, _, cx| {
-                            cx.stop_propagation();
-                            this.dismiss_viewer(true, cx);
-                        }))
-                    }),
-            )
+            .when(!mobile, |el| el.occlude())
+            .children(lead)
             .child(
                 v_flex()
                     .flex_1()
                     .min_w_0()
                     .children(who.map(|who| div().truncate().text_size(fs(16.)).font_weight(FontWeight::SEMIBOLD).child(who)))
                     .children(when.map(|when| div().truncate().text_size(fs(13.)).text_color(gpui::white().opacity(0.7)).child(when))),
-            );
+            )
+            .children(trail);
         let actions = h_flex()
             .justify_around()
             .px(px(GUTTER / 2.))
@@ -1358,10 +1387,48 @@ impl BeeperApp {
                         .gap(px(4.))
                         .bg(scrim)
                         .opacity(chrome)
+                        // A click on the bar is not one beside the picture.
+                        .when(!mobile, |el| el.occlude())
                         .children(caption.map(|caption| div().px(px(GUTTER)).py(px(4.)).line_clamp(4).text_ellipsis().text_size(fs(15.)).line_height(fs(21.)).child(caption)))
                         .child(actions),
                 )
             });
+
+        // A mouse has no swipe: arrows on the sides page, as the arrow keys do.
+        let arrow = |id: &'static str, icon: IconName, key: &'static str, label: &'static str| {
+            div()
+                .id(id)
+                .absolute()
+                .top(px(screen.1 / 2. - TAP / 2.))
+                .size(px(TAP))
+                .flex()
+                .items_center()
+                .justify_center()
+                .rounded_full()
+                .bg(scrim)
+                .opacity(chrome)
+                .cursor_pointer()
+                .occlude()
+                .hover(|s| s.bg(gpui::black().opacity(0.75)))
+                .tooltip(move |window, cx| component::tooltip::Tooltip::new(label).build(window, cx))
+                .child(Icon::new(icon).size_6())
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    cx.stop_propagation();
+                    this.viewer_key(key, cx);
+                }))
+        };
+        let pagers: Vec<AnyElement> = if live && !mobile && fitted_now && throw.is_none() {
+            [
+                older.is_some().then(|| arrow("viewer-older", IconName::ChevronLeft, "left", t!("Previous")).left(px(GUTTER)).into_any_element()),
+                newer.is_some().then(|| arrow("viewer-newer", IconName::ChevronRight, "right", t!("Next")).right(px(GUTTER)).into_any_element()),
+            ]
+            .into_iter()
+            .flatten()
+            .collect()
+        } else {
+            Vec::new()
+        };
+        let menu_id = m.filter(|_| !mobile && live).map(|m| m.id.clone());
 
         // A sticker keeps its own shape; a photo's box has its shape once it lands, and in between
         // `Cover` crops it as the bubble does.
@@ -1408,6 +1475,11 @@ impl BeeperApp {
                         .on_mouse_move(cx.listener(|this, e: &MouseMoveEvent, _, cx| this.viewer_drag(e, cx)))
                         .on_mouse_up(MouseButton::Left, cx.listener(|this, _: &MouseUpEvent, _, _| this.zoom.mouse = None))
                 })
+                .when_some(menu_id, |el, id| {
+                    el.on_mouse_down(MouseButton::Right, cx.listener(move |this, e: &MouseDownEvent, _, cx| {
+                        this.open_menu(id.clone(), menu::MenuKind::List, e.position, None, false, cx);
+                    }))
+                })
                 .children(sides)
                 .children(layers)
                 .when(live && picture.is_none() && failed.is_none(), |el| el.child(div().absolute().inset_0().flex().items_center().justify_center().child(t!("Loading…"))))
@@ -1430,6 +1502,7 @@ impl BeeperApp {
                             .child(error),
                     ))
                 })
+                .children(pagers)
                 .when(chrome > 0., |el| el.child(top_bar))
                 .child(bottom_bar)
                 .into_any_element(),
