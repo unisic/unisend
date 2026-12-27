@@ -833,7 +833,8 @@ fn moved(id: &str, media: Media) -> Media {
 /// has. WhatsApp's bridge moves a picture to a new file (its HD copy, a re-upload) and edits the
 /// message to it; the old URL then answers 404 "media was likely replaced". That edit may not
 /// have reached the timeline. Only an edit by the message's own sender counts, as in the
-/// timeline. Two requests: the event, and its newest 20 replacements.
+/// timeline. Two requests: the event, and its newest 20 replacements; where the server refuses
+/// the replacements, the events this device holds, else one request for the 50 after the message.
 async fn refind(client: &Client, rooms: &[OwnedRoomId], id: &str, was: &Media) -> Option<Media> {
     use matrix_sdk::room::{IncludeRelations, RelationsOptions};
     use matrix_sdk::ruma::events::relation::RelationType;
@@ -858,26 +859,46 @@ async fn refind(client: &Client, rooms: &[OwnedRoomId], id: &str, was: &Media) -
         };
         // Newest first: the default direction is backwards.
         let edits = match room.relations(event_id.clone(), opts).await {
-            Ok(edits) => edits,
+            Ok(edits) => edits.chunk,
+            // Beeper's server answers Forbidden for a bridged WhatsApp chat: the edit is then
+            // looked for among the events this device holds, else in the 50 after the message.
             Err(e) => {
-                log::info!("moved media: the edits did not come: {}", error_kind(&e));
-                return None;
+                log::info!("moved media: the edits did not come: {}, looking nearby", error_kind(&e));
+                let mut near = match room.event_cache().await {
+                    Ok((cache, _)) => cache.find_event_relations(&event_id, Some(vec![RelationType::Replacement])).await.unwrap_or_default(),
+                    Err(_) => Vec::new(),
+                };
+                if near.is_empty() {
+                    match room.event_with_context(&event_id, false, UInt::from(50u32), None).await {
+                        Ok(context) => near = context.events_after,
+                        Err(e) => {
+                            log::info!("moved media: the events after it did not come: {}", error_kind(&e));
+                            return None;
+                        }
+                    }
+                }
+                // Both are oldest first; the newest edit wins.
+                near.reverse();
+                near
             }
         };
         let (mut unread, mut others) = (0, 0);
-        let now = edits.chunk.iter().find_map(|edit| {
+        let now = edits.iter().find_map(|edit| {
             let Ok(AnySyncTimelineEvent::MessageLike(AnySyncMessageLikeEvent::RoomMessage(SyncMessageLikeEvent::Original(e)))) = edit.raw().deserialize() else {
                 unread += 1;
                 return None;
             };
             let Some(Relation::Replacement(r)) = &e.content.relates_to else { return None };
+            if r.event_id != event_id {
+                return None;
+            }
             if e.sender != sender {
                 others += 1;
                 return None;
             }
             content(&r.new_content.msgtype).0
         });
-        let found = edits.chunk.len();
+        let found = edits.len();
         let Some(now) = now else {
             log::info!("moved media: no edit with a file among {found}, {unread} unreadable, {others} by someone else");
             return None;
