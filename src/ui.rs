@@ -367,6 +367,8 @@ pub struct BeeperApp {
     /// Link previews whose GIF came past `MAX_MOVING_THUMBS`: asked for as stills.
     stills: HashSet<String>,
     thumb_order: VecDeque<String>,
+    /// Pictures whose thumbnail failed, at most `MAX_THUMBS`; a tap asks again.
+    thumb_failed: HashSet<String>,
     /// Each kept thumbnail's pixel size, which lays out a picture whose event gives no size or a
     /// wrong one (`true_dims`). Kept and let go with `thumbs`.
     shapes: HashMap<String, (u32, u32)>,
@@ -792,6 +794,7 @@ impl BeeperApp {
             stills: HashSet::new(),
             thumb_at: HashMap::new(),
             thumb_order: VecDeque::new(),
+            thumb_failed: HashSet::new(),
             shapes: HashMap::new(),
             thumb_drawn: HashMap::new(),
             asked: HashSet::new(),
@@ -995,6 +998,12 @@ impl BeeperApp {
                     *slot = Some(Arc::new(Image::from_bytes(format, bytes)));
                 }
             }
+            Ev::ThumbFailed(id) => {
+                if self.asked.contains(&id) && self.thumb_failed.len() < MAX_THUMBS {
+                    self.thumb_failed.insert(id);
+                    cx.notify();
+                }
+            }
             Ev::Thumb(id, bytes) => {
                 // Late answers for a chat that was closed meanwhile are dropped.
                 if let (true, Some(format)) = (self.asked.contains(&id), image_format(&bytes)) {
@@ -1036,6 +1045,7 @@ impl BeeperApp {
                 }
             }
             Ev::Viewed(id, bytes) => self.viewed(id, bytes),
+            Ev::ViewFailed(id, error) => self.view_failed(&id, error, cx),
             Ev::Fetched(id, path) => {
                 self.fetching.remove(&id);
                 let media = self.msgs.iter().find(|m| m.id == id).and_then(|m| m.media.as_ref()).or_else(|| self.info_media(&id));
@@ -1130,6 +1140,18 @@ impl BeeperApp {
                         }
                         if let Some((on, ..)) = self.status_last.as_mut().filter(|(on, ..)| *on == old.id) {
                             *on = value.id.clone();
+                        }
+                        // An edit that swapped the file: its picture is asked for again, from the new URL.
+                        if let (Some(was), Some(now)) = (&old.media, &value.media)
+                            && !was.same_files(now)
+                        {
+                            self.asked.remove(&old.id);
+                            self.thumb_failed.remove(&old.id);
+                            self.thumb_order.retain(|k| *k != old.id);
+                            self.shapes.remove(&old.id);
+                            if let Some(image) = self.thumbs.remove(&old.id) {
+                                self.released.push(image, cx);
+                            }
                         }
                     }
                     let len_before = self.msgs.len();
@@ -1749,6 +1771,10 @@ impl BeeperApp {
         if self.download_anyway(&id, &media, cx) {
             return;
         }
+        // A failed thumbnail is asked for again with the tap.
+        if self.thumb_failed.remove(&id) {
+            self.asked.remove(&id);
+        }
         if matches!(media.kind, MediaKind::Image | MediaKind::Sticker) {
             if self.send(Cmd::View(id.clone(), media), cx) {
                 self.viewer = Some((id, None));
@@ -1882,6 +1908,9 @@ impl BeeperApp {
                         v_flex().size_full().gap_1().items_center().justify_center().opacity(0.7).child(Icon::new(IconName::Download).size_6()).children(
                             media.size.filter(|&s| s > 0).filter(|_| !video).map(|size| div().text_size(fs(12.)).font_features(tabular()).child(file_size(size))),
                         ),
+                    ),
+                    None if self.thumb_failed.contains(&m.id) => el.child(
+                        v_flex().size_full().gap_1().items_center().justify_center().opacity(0.7).child(Icon::new(IconName::CircleAlert).size_6()).child(div().text_size(fs(12.)).child(t!("Not available"))),
                     ),
                     None => el.child(
                         div().size_full().flex().items_center().justify_center().opacity(0.5).child(
@@ -2144,6 +2173,7 @@ impl BeeperApp {
         self.stills.clear();
         self.forget_stickers(cx);
         self.thumb_order.clear();
+        self.thumb_failed.clear();
         self.thumb_drawn.clear();
         self.shapes.clear();
         self.thumb_at.clear();

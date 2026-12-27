@@ -256,6 +256,9 @@ pub(super) struct Zoom {
     working: Option<Export>,
     note: Option<(SharedString, u64)>,
     epoch: u64,
+    /// Neighbors whose full picture did not come, with what to say when turned to; at most the two
+    /// in `near`.
+    failed: Vec<(String, String)>,
     /// A finger moving the fitted picture.
     pull: Option<Pull>,
     drift: Drift,
@@ -503,6 +506,7 @@ impl BeeperApp {
     /// The full picture for the one on screen or a neighbor; an answer for neither is dropped.
     pub(super) fn viewed(&mut self, id: String, bytes: Vec<u8>) {
         let Some(format) = image_format(&bytes) else { return };
+        self.zoom.failed.retain(|(f, _)| *f != id);
         let slot = match &mut self.viewer {
             Some((open, slot)) if *open == id => slot,
             _ => match self.zoom.near.iter_mut().find(|(near, _)| *near == id) {
@@ -512,6 +516,19 @@ impl BeeperApp {
         };
         if slot.is_none() {
             *slot = Some(Arc::new(Image::from_bytes(format, bytes)));
+        }
+    }
+
+    /// Said on the picture itself while it is open: a notice far off in the chat list goes unseen
+    /// behind the viewer. A neighbor that failed in the background says nothing until turned to.
+    pub(super) fn view_failed(&mut self, id: &str, error: String, cx: &mut Context<Self>) {
+        let open = self.viewer.as_ref().is_some_and(|(open, _)| open == id);
+        if open {
+            self.note(error.clone(), false, cx);
+        }
+        // Kept for the open one too, so turning away and back says it again.
+        if (open || self.zoom.near.iter().any(|(near, _)| near == id)) && self.zoom.failed.iter().all(|(f, _)| f != id) {
+            self.zoom.failed.push((id.to_owned(), error));
         }
     }
 
@@ -557,6 +574,8 @@ impl BeeperApp {
                 kept.push((id, None));
             }
         }
+        let open = self.viewer.as_ref().map(|(id, _)| id.as_str());
+        self.zoom.failed.retain(|(id, _)| Some(id.as_str()) == open || kept.iter().any(|(k, _)| k == id));
         self.zoom.near = kept;
     }
 
@@ -574,6 +593,12 @@ impl BeeperApp {
         // Its bubble is followed from the next frame that paints it.
         self.zoom.home = Some(Home { id: to.clone(), bounds: Bounds::default(), radius: 0., frame: u64::MAX });
         self.viewer = Some((to.clone(), had.clone().flatten()));
+        if let Some((_, error)) = self.zoom.failed.iter().find(|(id, _)| *id == to) {
+            self.note(error.clone(), false, cx);
+        } else if self.zoom.note.is_some() {
+            // The last picture's failure is not this one's.
+            self.zoom.note = None;
+        }
         if had.is_none()
             && let Some(media) = self.msgs.iter().find(|m| m.id == to).and_then(|m| m.media.clone())
         {

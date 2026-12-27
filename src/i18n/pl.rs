@@ -187,6 +187,8 @@ pub(super) static TEXT: &[(&str, &str)] = &[
     ("Could not load contacts: {error}", "Nie udało się wczytać kontaktów: {error}"),
     ("Could not load messages: {error}", "Nie udało się wczytać wiadomości: {error}"),
     ("Could not load the image: {error}", "Nie udało się wczytać obrazu: {error}"),
+    ("Not available", "Niedostępne"),
+    ("This picture is no longer on the server. The sender's network may have replaced or removed it.", "Tego obrazu nie ma już na serwerze. Sieć nadawcy mogła go podmienić albo usunąć."),
     ("Could not load the networks.", "Nie udało się wczytać sieci."),
     ("Could not load your devices: {error}", "Nie udało się wczytać Twoich urządzeń: {error}"),
     ("Could not look for faces", "Nie udało się poszukać twarzy"),

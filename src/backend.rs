@@ -342,10 +342,14 @@ pub enum Ev {
     Face(OwnedUserId, Vec<u8>),
     /// JPEG or PNG, at most `THUMB_PX` on its longest side, or a moving GIF.
     Thumb(String, Vec<u8>),
+    /// The thumbnail could not be had: its bubble says so instead of waiting forever.
+    ThumbFailed(String),
     /// The preview of the link being typed; `None` when the page gave none.
     LinkPreview(String, Option<LinkDraft>),
     /// JPEG or PNG, at most `VIEW_PX`.
     Viewed(String, Vec<u8>),
+    /// The picture `Ev::Viewed` would have brought did not come, and what to tell the user.
+    ViewFailed(String, String),
     /// The file is in the media cache, or could not be fetched.
     Fetched(String, Option<PathBuf>),
     /// An attachment is in the send queue, or failed before it.
@@ -791,6 +795,31 @@ pub struct Media {
     pub waveform: Vec<u8>,
     /// The keys of a file Beeper sealed with FLOE; `source` is then the sealed file's plain URL.
     floe: Option<floe::Floe>,
+}
+
+impl Media {
+    /// Whether `other` points at the same files. A bridge that replaces a picture (WhatsApp's HD
+    /// copy, a re-upload) edits the message with new URLs, and the old ones stop answering.
+    pub fn same_files(&self, other: &Media) -> bool {
+        fn url(source: &MediaSource) -> &matrix_sdk::ruma::MxcUri {
+            match source {
+                MediaSource::Plain(url) => url,
+                MediaSource::Encrypted(file) => &file.url,
+            }
+        }
+        url(&self.source) == url(&other.source) && self.thumb.as_ref().map(url) == other.thumb.as_ref().map(url)
+    }
+}
+
+/// What the viewer says when a picture does not come: the server's "not found" plainly, else
+/// the error.
+fn view_failed(e: &anyhow::Error) -> String {
+    let gone = e.downcast_ref::<matrix_sdk::Error>().and_then(matrix_sdk::Error::client_api_error_kind).is_some_and(|kind| matches!(kind, ErrorKind::NotFound));
+    if gone {
+        t!("This picture is no longer on the server. The sender's network may have replaced or removed it.").to_owned()
+    } else {
+        t!("Could not load the image: {error}", error = format!("{e:#}"))
+    }
 }
 
 #[derive(Clone)]
@@ -1771,7 +1800,10 @@ impl State {
                                 let _ = ev.send(Ev::Thumb(id, bytes)).await;
                             }
                             Ok(None) => {}
-                            Err(e) => log::debug!("thumbnail {id}: {e:#}"),
+                            Err(e) => {
+                                log::debug!("thumbnail {id}: {e:#}");
+                                let _ = ev.send(Ev::ThumbFailed(id)).await;
+                            }
                         }
                     });
                 }
@@ -1808,7 +1840,7 @@ impl State {
                     };
                     let _ = match bytes.await {
                         Ok(bytes) => ev.send(Ev::Viewed(id, bytes)).await,
-                        Err(e) => ev.send(Ev::Error(t!("Could not load the image: {error}", error = format!("{e:#}")))).await,
+                        Err(e) => ev.send(Ev::ViewFailed(id, view_failed(&e))).await,
                     };
                 });
             }
@@ -1829,7 +1861,7 @@ impl State {
                     let _ = match bytes.await {
                         Ok(Some(bytes)) => ev.send(Ev::Viewed(id, bytes)).await,
                         Ok(None) => Ok(()),
-                        Err(e) => ev.send(Ev::Error(t!("Could not load the image: {error}", error = format!("{e:#}")))).await,
+                        Err(e) => ev.send(Ev::ViewFailed(id, view_failed(&e))).await,
                     };
                 });
             }
