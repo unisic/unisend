@@ -180,6 +180,12 @@ impl Item {
         let _ = self.tx.try_send(Click::Open);
     }
 
+    /// KDE's extension: Plasma hands a token just before `Activate`, and the raise that follows
+    /// passes KWin's focus stealing prevention with it, as a notification's click does.
+    fn provide_xdg_activation_token(&self, token: String) {
+        gpui_platform_linux::set_next_activation_token(token);
+    }
+
     fn secondary_activate(&self, _x: i32, _y: i32) {
         let _ = self.tx.try_send(Click::Open);
     }
