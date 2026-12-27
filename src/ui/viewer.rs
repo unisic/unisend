@@ -1351,6 +1351,15 @@ impl BeeperApp {
                     }))
                 }))
             })
+            // Android's clipboard takes no picture from GPUI.
+            .when(!cfg!(target_os = "android") && file, |el| {
+                el.child(action("viewer-copy", IconName::Copy, t!("Copy image"), working).when(interactive, |el| {
+                    el.on_click(cx.listener(|this, _, _, cx| {
+                        cx.stop_propagation();
+                        this.export_viewed(Export::Copy, cx);
+                    }))
+                }))
+            })
             .when(crate::can_share() && file, |el| {
                 el.child(action("viewer-share", IconName::Share2, t!("Share"), working).when(interactive, |el| {
                     el.on_click(cx.listener(|this, _, _, cx| {
@@ -1476,8 +1485,11 @@ impl BeeperApp {
                         .on_mouse_up(MouseButton::Left, cx.listener(|this, _: &MouseUpEvent, _, _| this.zoom.mouse = None))
                 })
                 .when_some(menu_id, |el, id| {
-                    el.on_mouse_down(MouseButton::Right, cx.listener(move |this, e: &MouseDownEvent, _, cx| {
-                        this.open_menu(id.clone(), menu::MenuKind::List, e.position, None, false, cx);
+                    // As a message's bubble does: on the right button's release.
+                    el.on_aux_click(cx.listener(move |this, e: &ClickEvent, _, cx| {
+                        if e.is_secondary() {
+                            this.open_menu(id.clone(), menu::MenuKind::List, e.position(), None, false, cx);
+                        }
                     }))
                 })
                 .children(sides)

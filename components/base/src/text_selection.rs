@@ -2717,6 +2717,14 @@ fn paint_text_selection(state: &Entity<WindowSelectionState>, window: &mut Windo
                 if state.touch.drag.is_some() {
                     return;
                 }
+                // No button held: the release went to a handler that stopped it,
+                // or never reached the window. The selection ends here instead of
+                // following the pointer.
+                if event.pressed_button != Some(MouseButton::Left) {
+                    state.mouse_down_prepared = false;
+                    state.end(cx);
+                    return;
+                }
                 state.update_in_window(event.position, window, cx)
             });
             WindowSelectionState::resolve_content_keys(&state, cx);
@@ -2724,8 +2732,10 @@ fn paint_text_selection(state: &Entity<WindowSelectionState>, window: &mut Windo
     });
 
     let mouse_up_state = state.downgrade();
+    // In capture, so a click handler that stops the release cannot leave the
+    // selection following the pointer.
     window.on_mouse_event(move |_: &MouseUpEvent, phase, _, cx| {
-        if phase.bubble()
+        if phase.capture()
             && let Some(state) = mouse_up_state.upgrade()
         {
             state.update(cx, |state, cx| {
@@ -4323,6 +4333,40 @@ mod tests {
         );
         cx.update(|window, cx| assert!(TextSelection::has_selection(window, cx)));
         assert_eq!(clear_count.get(), 3);
+    }
+
+    #[gpui::test]
+    fn a_move_with_no_button_held_ends_the_selection(cx: &mut TestAppContext) {
+        let (text, layout) = laid_out_runs(&["alpha beta"], cx).pop().unwrap();
+        let (view, cx) = cx.add_window_view(|_, cx| DoubleSelectionElementView {
+            selection: TextSelectionHandle::new("", cx),
+        });
+        cx.update(|window, cx| {
+            let _ = window.draw(cx);
+            let selection = view.read(cx).selection.clone();
+            selection.update_runs(&[text_run(0, text.clone(), layout.clone())], cx);
+        });
+        let start = layout.position_for_index(0).unwrap();
+        let end = layout.position_for_index(5).unwrap();
+        cx.simulate_event(MouseDownEvent {
+            position: start,
+            modifiers: gpui::Modifiers::default(),
+            button: MouseButton::Left,
+            click_count: 1,
+            first_mouse: false,
+        });
+        // The release never arrives; the pointer then moves with no button held.
+        cx.simulate_event(MouseMoveEvent {
+            position: end,
+            modifiers: gpui::Modifiers::default(),
+            pressed_button: None,
+        });
+        cx.update(|window, cx| {
+            let selection = view.read(cx).selection.clone();
+            selection.update_runs(&[text_run(0, text, layout)], cx);
+            assert_eq!(TextSelection::selected_text(window, cx), "");
+            assert!(!selection.snapshot(cx).is_some_and(|s| s.is_selecting()));
+        });
     }
 
     #[gpui::test]

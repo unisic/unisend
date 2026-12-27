@@ -1569,6 +1569,9 @@ impl BeeperApp {
         }
         if self.share.open {
             self.close_share(cx);
+        } else if self.viewer.is_some() && self.menu_open() {
+            // The viewer's right-click menu goes before the viewer.
+            self.close_menu(cx);
         } else if self.viewer.is_some() {
             // Android's back is a gesture and animates; a desktop's Escape is a key and does not.
             self.dismiss_viewer(base::is_mobile(), cx);
