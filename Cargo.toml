@@ -30,10 +30,10 @@ edition = "2024"
 gpui-base = { path = "components/base" }
 gpui-component-macros = { path = "components/component-macros" }
 gpui-kit-assets = { path = "components/assets" }
-gpui = { path = "/home/dean/Projects/unisic/gpui-android/crates/gpui" }
-gpui_platform = { path = "/home/dean/Projects/unisic/gpui-android/crates/gpui_platform", features = ["font-kit", "x11", "wayland", "runtime_shaders"] }
-gpui_macros = { package = "gpui-macros", path = "/home/dean/Projects/unisic/gpui-android/crates/gpui_macros" }
-sum-tree = { package = "gpui_sum_tree", path = "/home/dean/Projects/unisic/gpui-android/crates/sum_tree" }
+gpui = { git = "https://github.com/unisic/gpui", rev = "931345fe19116627b3de106dcbad0e843ade984c" }
+gpui_platform = { git = "https://github.com/unisic/gpui", rev = "931345fe19116627b3de106dcbad0e843ade984c", features = ["font-kit", "x11", "wayland", "runtime_shaders"] }
+gpui_macros = { package = "gpui-macros", git = "https://github.com/unisic/gpui", rev = "931345fe19116627b3de106dcbad0e843ade984c" }
+sum-tree = { package = "gpui_sum_tree", git = "https://github.com/unisic/gpui", rev = "931345fe19116627b3de106dcbad0e843ade984c" }
 anyhow = "1"
 instant = { version = "0.1", features = ["wasm-bindgen"] }
 log = "0.4"
@@ -106,7 +106,7 @@ dirs = "6"
 [target.'cfg(target_os = "linux")'.dependencies]
 zbus = { version = "5.19", default-features = false, features = ["async-io"] }
 # GPUI's Linux platform layer: hands a notification's activation token to the next window raise.
-gpui_platform_linux = { path = "/home/dean/Projects/unisic/gpui-android/crates/gpui_platform_linux", default-features = false }
+gpui_platform_linux = { git = "https://github.com/unisic/gpui", rev = "931345fe19116627b3de106dcbad0e843ade984c", default-features = false }
 # Voice messages: plays and records through the system's GStreamer, linked at build time.
 gstreamer = "0.25"
 
@@ -124,7 +124,7 @@ objc2-foundation = { version = "0.3.2", default-features = false, features = ["s
 objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "NSApplication", "NSDockTile", "NSResponder"] }
 
 [target.'cfg(target_os = "android")'.dependencies]
-gpui_platform_android = { path = "/home/dean/Projects/unisic/gpui-android/crates/gpui_platform_android" }
+gpui_platform_android = { git = "https://github.com/unisic/gpui", rev = "931345fe19116627b3de106dcbad0e843ade984c" }
 # Same version as gpui_platform_android: calls into this app's own Java helper.
 jni = "0.22"
 android-activity = { version = "0.6", features = ["native-activity"] }
