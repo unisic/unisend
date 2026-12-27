@@ -590,7 +590,8 @@ impl Render for Player {
                     }))
                     .children(self.shown.clone().map(|shown| img(ImageSource::Render(shown)).size_full().object_fit(ObjectFit::Contain))),
             )
-            .child(div().absolute().top(px(12.)).right(px(12.)).occlude().child(button("video-close", IconName::X, t!("Close")).on_click(cx.listener(|player, _, window, cx| player.close(Some(window), cx)))))
+            // On the same disc as the pills, so the X shows over a white frame.
+            .child(div().absolute().top(px(12.)).right(px(12.)).rounded_full().bg(black().opacity(0.6)).occlude().child(button("video-close", IconName::X, t!("Close")).on_click(cx.listener(|player, _, window, cx| player.close(Some(window), cx)))))
             .children(self.skipped.map(|(ms, _)| {
                 let label = format!("{}{} s", if ms < 0 { "\u{2212}" } else { "+" }, (ms.unsigned_abs() + 500) / 1000);
                 let pill = div().px(px(14.)).py(px(8.)).rounded_full().bg(black().opacity(0.6)).text_color(white()).text_size(fs(15.)).font_features(crate::ui::tabular()).child(label);
