@@ -142,10 +142,10 @@ pub(crate) fn use_bundled(dir: &Path, cx: &mut gpui::App) {
 }
 
 /// Makes `bytes`, a face named FAMILY with an 'm', the only face of that family and the fallback
-/// chain. Added first: requesting the family then drops the other faces of it (none has an 'm')
-/// and still finds ours, where requesting a family with no face left would panic in GPUI.
+/// chain. GPUI drops an earlier face that ties with an added one (family, weight, style), such as
+/// the system's COLRv1 Noto it cannot draw; the 'm' lets the family be requested as a primary font.
 /// With `dir`, the face is not Noto, which is then prepared behind it (see `noto`).
-/// shortcut: leans on that dropping, which removes the system's face; replace once GPUI can draw COLRv1.
+/// shortcut: a system face of FAMILY with another weight or style stays; replace once GPUI can draw COLRv1.
 fn take_family(bytes: &'static [u8], dir: Option<&Path>, cx: &mut gpui::App) -> bool {
     if let Err(e) = cx.text_system().add_fonts(vec![bytes.into()]) {
         log::warn!("emoji font: {e}");
