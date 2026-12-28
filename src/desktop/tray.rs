@@ -36,6 +36,31 @@ const ICON: &[u8] = if crate::backend::update::DEV {
     include_bytes!("../../packaging/linux/icons/hicolor/64x64/apps/dev.gpui.beeper.png")
 };
 
+/// The window's icon at the size a window switcher shows it large.
+const ICON_LARGE: &[u8] = if crate::backend::update::DEV {
+    include_bytes!("../../packaging/linux/icons-dev/hicolor/256x256/apps/dev.gpui.beeper.dev.png")
+} else {
+    include_bytes!("../../packaging/linux/icons/hicolor/256x256/apps/dev.gpui.beeper.png")
+};
+
+/// Gives the windows their icon, so the window switcher and the taskbar show it when no desktop
+/// file is named after `crate::APP_ID`: an AppImage manager renames the launcher it writes, and
+/// a copy run from the build tree has none. Call before the first window opens.
+pub(crate) fn window_icon() {
+    let images = [ICON, ICON_LARGE]
+        .into_iter()
+        .filter_map(|png| image::load_from_memory_with_format(png, image::ImageFormat::Png).ok())
+        .map(|img| {
+            let img = img.to_rgba8();
+            // Premultiplied BGRA, as wl_shm's ARGB8888 is in memory.
+            let premultiply = |c: u8, a: u8| (c as u16 * a as u16 / 255) as u8;
+            let bgra = img.pixels().flat_map(|p| [premultiply(p[2], p[3]), premultiply(p[1], p[3]), premultiply(p[0], p[3]), p[3]]).collect();
+            (img.width(), bgra)
+        })
+        .collect();
+    gpui_platform_linux::set_window_icon(images);
+}
+
 /// The dot: center and radius in the icon's 64 x 64, the clear ring around it, and `Palette::accent`.
 const DOT: (f32, f32, f32) = (49.0, 15.0, 12.0);
 const RING: f32 = 4.0;

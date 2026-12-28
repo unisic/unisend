@@ -787,6 +787,8 @@ pub fn run_desktop() {
     private_dir(&dir).expect("create data directory");
     backend::update::init();
     let Some(claim) = instance::claim(&dir) else { return };
+    #[cfg(target_os = "linux")]
+    desktop::window_icon();
     let app = gpui_platform::application().with_assets(Assets);
     // macOS: a click on the Dock icon while the window is closed.
     app.on_reopen(desktop::show);

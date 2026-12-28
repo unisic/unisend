@@ -14,6 +14,8 @@ mod dock;
 mod taskbar;
 #[cfg(target_os = "linux")]
 mod tray;
+#[cfg(target_os = "linux")]
+pub(crate) use tray::window_icon;
 
 /// Settings > Notifications: closing the window leaves the app running. Only where there is a
 /// way back: Windows has no tray icon here and a second launch cannot reach the first.

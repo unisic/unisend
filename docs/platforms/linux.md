@@ -137,7 +137,7 @@ cookie jar after each probe once the address matches. Nothing is written to disk
 | One copy per data directory, raise on a second launch | `src/instance.rs` |
 | A video a network refuses, made into an MP4 when the user agrees: the system's `ffmpeg` on `PATH`, optional (without it the offer is not made) | `src/backend/mp4.rs` |
 | Signing in to a network in a browser window | `src/weblogin.rs`, started by `web_login` in `src/lib.rs` |
-| Launcher and icons | `packaging/linux/`; the window's `app_id` in `src/lib.rs` must stay the `.desktop` file's name, or the shell shows no icon |
+| Launcher and icons | `packaging/linux/`; the window's `app_id` in `src/lib.rs` must stay the `.desktop` file's name, or the shell finds no launcher. The window also carries its own icon (`desktop::tray::window_icon`, through xdg-toplevel-icon), so the window switcher and the taskbar show it when an AppImage manager renamed the launcher |
 | Fixes to GPUI's Wayland layer (raise from a notification, pasting files, copying a picture) | the `unisic/gpui` fork, `crates/gpui_platform_linux` |
 
 The store and files are plain on disk: no key store is wired on desktop
